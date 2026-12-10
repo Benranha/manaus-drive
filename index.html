@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1116" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <title>Manaus Drive · Camaro SS no Centro</title>
+  <meta name="description" content="Dirija um Camaro SS pelas ruas reais do Centro de Manaus, do Teatro Amazonas ao Rio Negro. Jogo 3D no navegador, feito para celular." />
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div id="loading">
+    <div class="brand">MANAUS<span>DRIVE</span></div>
+    <div class="track"><div id="bar"></div></div>
+    <div id="loadtxt">Montando o Centro de Manaus a partir de dados reais…</div>
+  </div>
+
+  <div id="menu" hidden>
+    <div class="panel">
+      <div class="brand">MANAUS<span>DRIVE</span></div>
+      <p class="sub">Camaro SS · Centro histórico de Manaus</p>
+      <div class="row"><span class="lbl">Cor</span><div id="colors"></div></div>
+      <div class="row opts">
+        <button id="opt-stripes" class="chip">Faixas SS</button>
+        <button id="opt-assist" class="chip">Assistências</button>
+        <button id="opt-traffic" class="chip">Trânsito</button>
+        <button id="opt-tilt" class="chip touch-only">Inclinar p/ virar</button>
+      </div>
+      <div class="row play">
+        <button id="resume" class="big alt" hidden>Continuar</button>
+        <button id="play-free" class="big">Passeio livre</button>
+        <button id="play-race" class="big alt">Tour do Centro</button>
+      </div>
+      <p id="best" class="small"></p>
+      <p class="small help desk-only">W A S D ou setas · Espaço: freio de mão · C: câmera · R: voltar à rua · P: pausa · M: som</p>
+      <p class="small help touch-only">Encoste o dedo no volante e arraste para o lado: quanto mais arrasta, mais vira · pedais à direita · segure o freio parado para dar ré</p>
+      <p class="credits">Mapa © colaboradores do OpenStreetMap (ODbL) · Relevo SRTM · Céu e texturas Poly Haven (CC0)</p>
+    </div>
+  </div>
+
+  <div id="hud" hidden>
+    <canvas id="mini" width="180" height="180"></canvas>
+    <div id="dash">
+      <div id="spd">0</div><div class="unit">km/h</div>
+      <div id="rpm"><div id="rpmfill"></div></div>
+      <div id="gear">N</div>
+    </div>
+    <div id="race" hidden>
+      <div id="arrow">➤</div>
+      <div><div id="rt">0:00.00</div><div id="rn"></div><div id="rd"></div></div>
+    </div>
+    <div id="topbtns">
+      <button id="btn-cam" aria-label="Câmera">🎥</button>
+      <button id="btn-reset" aria-label="Voltar à rua">↺</button>
+      <button id="btn-pause" aria-label="Pausar">❚❚</button>
+    </div>
+    <div id="fps"></div>
+  </div>
+
+  <div id="touch" hidden>
+    <div class="steer">
+      <div data-ctl="wheel" class="pad wheel"><span>◀</span><i class="knob"></i><span>▶</span></div>
+    </div>
+    <div class="pedals">
+      <div data-ctl="hand" class="pad hand"><span>FREIO<br />DE MÃO</span></div>
+      <div data-ctl="brake" class="pad brake"><span>FREIO<br /><small>segure p/ ré</small></span></div>
+      <div data-ctl="gas" class="pad gas">ACELERAR</div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="rotate">Gire o celular para jogar deitado ↻</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
