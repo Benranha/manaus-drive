@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <title>Manaus Drive · Camaro SS no Centro</title>
+  <title>Manaus Drive · Festival no Centro de Manaus</title>
   <meta name="description" content="Dirija um Camaro SS pelas ruas reais do Centro de Manaus, do Teatro Amazonas ao Rio Negro. Jogo 3D no navegador, feito para celular." />
 </head>
 <body>
@@ -22,45 +22,74 @@
   </div>
 
   <div id="menu" hidden>
-    <div class="panel">
+    <div class="m-side">
       <div class="brand">MANAUS<span>DRIVE</span></div>
-      <p class="sub">Camaro SS · Centro histórico de Manaus</p>
-      <div class="row"><span class="lbl">Cor</span><div id="colors"></div></div>
-      <div class="row opts">
-        <button id="opt-stripes" class="chip">Faixas SS</button>
-        <button id="opt-assist" class="chip">Assistências</button>
-        <button id="opt-traffic" class="chip">Trânsito</button>
-        <button id="opt-tilt" class="chip touch-only">Inclinar p/ virar</button>
-      </div>
-      <div class="row play">
-        <button id="resume" class="big alt" hidden>Continuar</button>
-        <button id="play-free" class="big">Passeio livre</button>
-        <button id="play-race" class="big alt">Tour do Centro</button>
-      </div>
-      <p id="best" class="small"></p>
-      <p class="small help desk-only">W A S D ou setas · Espaço: freio de mão · C: câmera · R: voltar à rua · P: pausa · M: som</p>
-      <p class="small help touch-only">Encoste o dedo no volante e arraste para o lado: quanto mais arrasta, mais vira · pedais à direita · segure o freio parado para dar ré</p>
-      <p class="credits">Mapa © colaboradores do OpenStreetMap (ODbL) · Relevo SRTM · Céu e texturas Poly Haven (CC0)</p>
+      <div class="festival">FESTIVAL DO CENTRO</div>
+      <nav>
+        <button data-tab="drive" class="tab on">Dirigir</button>
+        <button data-tab="garage" class="tab">Garagem</button>
+        <button data-tab="events" class="tab">Eventos</button>
+        <button data-tab="settings" class="tab">Ajustes</button>
+      </nav>
+      <div class="m-profile"><div class="lvl"><b id="m-lvl">1</b><small>nível</small></div><div class="xpb"><i id="m-xp"></i></div><div class="cr" id="m-cr">0</div></div>
+    </div>
+    <div class="m-body">
+      <section data-panel="drive" class="on">
+        <h2 id="d-title">Bem-vindo ao Festival</h2>
+        <p class="lead" id="d-lead">Corridas, radares, zonas de drift e placas bônus espalhados pelas ruas reais do Centro de Manaus.</p>
+        <div class="cards" id="d-cards"></div>
+        <div class="row play"><button id="b-drive" class="big">Dirigir</button><button id="b-abort" class="big alt" hidden>Sair do evento</button></div>
+        <p class="small help desk-only">W A S D ou setas · Espaço: freio de mão · Enter: iniciar evento · C: câmera · R: voltar à rua · P: pausa · M: som</p>
+        <p class="small help touch-only">Arraste o volante para virar · pedais à direita · segure o freio parado para dar ré · pare no anel colorido para iniciar um evento</p>
+      </section>
+      <section data-panel="garage">
+        <div class="g-top"><button id="g-prev" class="arrow">◀</button><div class="g-name"><small id="g-tag"></small><h2 id="g-name"></h2><span id="g-year"></span></div><button id="g-next" class="arrow">▶</button></div>
+        <div class="g-stats" id="g-stats"></div>
+        <div class="row"><span class="lbl">Cor</span><div id="colors"></div></div>
+        <div class="row opts"><button id="opt-stripes" class="chip">Faixas</button></div>
+        <div class="row play"><button id="g-act" class="big">Selecionar</button></div>
+      </section>
+      <section data-panel="events"><h2>Eventos</h2><div id="ev-list" class="ev-list"></div></section>
+      <section data-panel="settings">
+        <h2>Ajustes</h2>
+        <div class="set"><span>Direção</span><div class="seg" id="s-assist"><button data-v="1">Assistida</button><button data-v="0">Pura</button></div></div>
+        <div class="set"><span>Trânsito</span><div class="seg" id="s-traffic"><button data-v="1">Ligado</button><button data-v="0">Desligado</button></div></div>
+        <div class="set"><span>Gráficos</span><div class="seg" id="s-gfx"><button data-v="low">Leve</button><button data-v="mid">Médio</button><button data-v="high">Máximo</button></div></div>
+        <div class="set"><span>Som</span><div class="seg" id="s-mute"><button data-v="0">Ligado</button><button data-v="1">Mudo</button></div></div>
+        <div class="set touch-only"><span>Virar inclinando</span><div class="seg" id="s-tilt"><button data-v="0">Não</button><button data-v="1">Sim</button></div></div>
+        <div class="set"><span>Progresso</span><button id="s-reset" class="chip">Apagar progresso</button></div>
+        <p class="credits">Mapa © colaboradores do OpenStreetMap (ODbL) · Relevo SRTM · Céu e texturas Poly Haven (CC0) · Modelos 3D dos carros enviados pelo autor do jogo</p>
+      </section>
     </div>
   </div>
 
   <div id="hud" hidden>
-    <canvas id="mini" width="180" height="180"></canvas>
-    <div id="dash">
-      <div id="spd">0</div><div class="unit">km/h</div>
-      <div id="rpm"><div id="rpmfill"></div></div>
-      <div id="gear">N</div>
-    </div>
-    <div id="race" hidden>
-      <div id="arrow">➤</div>
-      <div><div id="rt">0:00.00</div><div id="rn"></div><div id="rd"></div></div>
-    </div>
+    <canvas id="mini" width="200" height="200"></canvas>
+    <div id="prof"><div class="lvl"><b id="h-lvl">1</b></div><div><div class="xpb"><i id="h-xp"></i></div><div id="h-cr">0 cr</div></div></div>
+    <div id="chain" class="hide"><div id="c-name">DERRAPAGEM</div><div id="c-pts">0</div><div id="c-mult">x1.0</div></div>
+    <div id="race" hidden><div id="r-time">0:00.00</div><div id="r-info"></div><div id="r-target"></div><div id="arrow">➤</div></div>
+    <div id="zone" hidden><div id="z-name"></div><div id="z-score">0</div><div id="z-stars"></div></div>
+    <div id="count" hidden></div>
+    <div id="notes"></div>
+    <canvas id="speedo" width="300" height="190"></canvas>
+    <button id="offer" hidden><b>▶ INICIAR</b><span id="o-name"></span><small id="o-sub"></small></button>
     <div id="topbtns">
       <button id="btn-cam" aria-label="Câmera">🎥</button>
       <button id="btn-reset" aria-label="Voltar à rua">↺</button>
       <button id="btn-pause" aria-label="Pausar">❚❚</button>
     </div>
     <div id="fps"></div>
+  </div>
+
+  <div id="result" hidden>
+    <div class="res-card">
+      <small id="res-ev"></small>
+      <div id="res-medal" class="medal"></div>
+      <div id="res-time"></div>
+      <div id="res-best"></div>
+      <div id="res-rew"></div>
+      <div class="row play"><button id="res-again" class="big alt">Repetir</button><button id="res-ok" class="big">Continuar</button></div>
+    </div>
   </div>
 
   <div id="touch" hidden>

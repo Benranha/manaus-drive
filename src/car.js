@@ -119,8 +119,7 @@ function stripeTexture(stripes) {
   return t;
 }
 
-export function createCamaro(color = '#c4121a', stripes = true, model = null) {
-  if (model) return createCamaroFromModel(color, stripes, model);
+export function createCamaro(color = '#c4121a', stripes = true) {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -352,57 +351,60 @@ function plateTexture() {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// carro a partir do modelo 3D real
-function createCamaroFromModel(color, stripes, M) {
+// carro a partir do modelo 3D real (qualquer carro da garagem)
+export function createCarFromModel(M, spec, color, accentOn = true) {
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
-  const P = M.parts;
-  const paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.4, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.95 });
+  const P = M.hi;
+  const paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.45, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.0 });
   const stripeM = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0c, metalness: 0.3, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a0d10, metalness: 0.2, roughness: 0.03, clearcoat: 1, envMapIntensity: 1.5, side: THREE.DoubleSide });
-  const black = new THREE.MeshStandardMaterial({ color: 0x0e0f10, roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
-  const chrome = new THREE.MeshStandardMaterial({ color: 0xd0d4da, roughness: 0.15, metalness: 1, side: THREE.DoubleSide });
-  const tailHouse = new THREE.MeshStandardMaterial({ color: 0x3a0506, emissive: 0x7a0000, emissiveIntensity: 0.25, roughness: 0.2, metalness: 0.3, side: THREE.DoubleSide });
-  const tailM = new THREE.MeshStandardMaterial({ color: 0x8a0a0a, emissive: 0xff1a12, emissiveIntensity: 0.6, roughness: 0.2, side: THREE.DoubleSide });
+  const accentM = new THREE.MeshPhysicalMaterial({ color: spec.accent && spec.accent !== 'stripe' ? spec.accent : 0x0b0b0c, metalness: 0.3, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const D = THREE.DoubleSide;
+  const M_ = {
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x0a0d10, metalness: 0.2, roughness: 0.03, clearcoat: 1, envMapIntensity: 1.5, side: D, transparent: true, opacity: 0.92 }),
+    black: new THREE.MeshStandardMaterial({ color: 0x0e0f10, roughness: 0.55, metalness: 0.15, side: D }),
+    carbon: new THREE.MeshPhysicalMaterial({ color: 0x141518, roughness: 0.3, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, side: D }),
+    chrome: new THREE.MeshStandardMaterial({ color: 0xd0d4da, roughness: 0.12, metalness: 1, side: D }),
+    headlight: new THREE.MeshStandardMaterial({ color: 0xdfe8f2, emissive: 0xcfe0ff, emissiveIntensity: 0.55, roughness: 0.1, metalness: 0.6, side: D }),
+    tailhouse: new THREE.MeshStandardMaterial({ color: 0x3a0506, emissive: 0x7a0000, emissiveIntensity: 0.25, roughness: 0.2, metalness: 0.3, side: D }),
+    tail: new THREE.MeshStandardMaterial({ color: 0x8a0a0a, emissive: 0xff1a12, emissiveIntensity: 0.6, roughness: 0.2, side: D }),
+    signal: new THREE.MeshStandardMaterial({ color: 0xa35a00, emissive: 0xff8a00, emissiveIntensity: 0.3, roughness: 0.2, side: D }),
+    plate: new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.4, side: D }),
+  };
   const add = (g, m) => { if (!g) return null; const o = new THREE.Mesh(g, m); body.add(o); return o; };
   add(P.paint, paint);
-  const stripeMesh = add(P.stripe, stripes ? stripeM : paint);
-  add(P.black, black); add(P.black2, black); add(P.rubber, black);
-  add(P.front, chrome); add(P.chrome, chrome);
-  add(P.glass, glass);
-  add(P.tailhouse, tailHouse);
-  const tail = add(P.taillens, tailM);
+  const accentMesh = add(P.accent, spec.accent === 'stripe' ? (accentOn ? stripeM : paint) : accentM);
+  for (const k of ['glass', 'black', 'carbon', 'chrome', 'headlight', 'tailhouse', 'tail', 'signal']) add(P[k], M_[k]);
+  if (P.plate) { const pm = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.5, side: D }); add(P.plate, pm); }
 
-  // rodas: o modelo traz uma roda; ela vira as quatro
+  // rodas: o modelo traz a dianteira esquerda; ela vira as quatro (traseira escala pelo raio)
   const tireM = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.92 });
-  const rimM = new THREE.MeshStandardMaterial({ color: 0x8e9399, roughness: 0.3, metalness: 0.95 });
-  const brakeM = new THREE.MeshStandardMaterial({ color: 0x8a1010, roughness: 0.4, metalness: 0.5 });
-  const tb = new THREE.Box3().setFromBufferAttribute(P.tire.attributes.position);
-  const c = tb.getCenter(new THREE.Vector3());
-  const center = (g) => { const h = g.clone(); h.translate(-c.x, -c.y, -c.z); return h; };
-  const tireG = center(P.tire), rimG = center(P.rim), brakeG = P.brake ? center(P.brake) : null;
+  const rimM = new THREE.MeshStandardMaterial({ color: spec.rim || 0x8e9399, roughness: 0.28, metalness: 0.95 });
+  const brakeM = new THREE.MeshStandardMaterial({ color: 0x5c5e62, roughness: 0.4, metalness: 0.8 });
+  const calM = new THREE.MeshStandardMaterial({ color: spec.caliper || 0x9a1010, roughness: 0.4, metalness: 0.3 });
+  const W = M.wheels, LF = W.LF, BK = W.LB || W.RB;
   const wheels = [];
-  for (const [z, front] of [[M.zf, true], [M.zr, false]]) for (const s of [1, -1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * Math.abs(c.x), c.y, z);
-    const spin = new THREE.Group(), turn = new THREE.Group();
-    if (s * Math.sign(c.x) < 0) turn.rotation.y = Math.PI;
-    spin.add(new THREE.Mesh(tireG, tireM), new THREE.Mesh(rimG, rimM));
+  for (const [w, front] of [[LF, true], [BK, false]]) for (const s of [1, -1]) {
+    const pivot = new THREE.Group(); pivot.position.set(s * Math.abs(w.x), w.y, w.z);
+    const turn = new THREE.Group(), spin = new THREE.Group();
+    if (s < 0) turn.rotation.y = Math.PI;
+    const k = w.R / LF.R;
+    spin.scale.setScalar(k);
+    for (const [part, mat] of [['tire', tireM], ['rim', rimM]]) if (P[part]) spin.add(new THREE.Mesh(P[part], mat));
     turn.add(spin);
-    if (brakeG) turn.add(new THREE.Mesh(brakeG, brakeM));
-    pivot.add(turn);
-    root.add(pivot);
-    wheels.push({ pivot, spin, front, side: s, baseY: c.y });
+    for (const [part, mat] of [['brake', brakeM], ['caliper', calM]]) if (P[part]) { const o = new THREE.Mesh(P[part], mat); o.scale.setScalar(k); turn.add(o); }
+    pivot.add(turn); root.add(pivot);
+    wheels.push({ pivot, spin, front, side: s, baseY: w.y, mirror: s < 0 });
   }
-  // gira a roda espelhada no sentido certo
-  for (const w of wheels) if (w.spin.parent.rotation.y) w.mirror = true;
-
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.6), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.85 }));
+  const L = M.size[2], Wd = M.size[0];
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(Wd * 1.35, L * 1.15), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.85 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.renderOrder = 2;
   root.add(sh);
   root.traverse((o) => { if (o.isMesh && o !== sh) { o.castShadow = true; o.receiveShadow = true; } });
   return {
-    root, body, wheels, paint, shadow: sh, real: true,
-    setLights(brake) { tailM.emissiveIntensity = brake ? 3.4 : 0.6; tailHouse.emissiveIntensity = brake ? 0.8 : 0.25; },
-    setColor(col, st) { paint.color.set(col); if (stripeMesh) stripeMesh.material = st ? stripeM : paint; },
+    root, body, wheels, paint, shadow: sh, real: true, length: L,
+    setLights(brake) { M_.tail.emissiveIntensity = brake ? 3.4 : 0.6; M_.tailhouse.emissiveIntensity = brake ? 0.8 : 0.25; },
+    setColor(col, st) { paint.color.set(col); if (accentMesh && spec.accent === 'stripe') accentMesh.material = st ? stripeM : paint; },
+    dispose() { root.traverse((o) => { if (o.isMesh) { o.material.dispose?.(); } }); },
   };
 }

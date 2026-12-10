@@ -24,12 +24,16 @@ export class Vehicle {
     this.world = world;
     this.x = 0; this.z = 0; this.heading = 0; // heading: 0 = +Z
     this.u = 0; this.v = 0; this.r = 0;     // vel. longitudinal, lateral, guinada
-    this.steer = 0; this.gear = 1; this.rpm = P.idle; this.shiftT = 0;
+    this.P = { ...P }; this.power = 1;
+    this.steer = 0; this.gear = 1; this.rpm = this.P.idle; this.shiftT = 0;
     this.ax = 0; this.ay = 0; this.slip = 0; this.wheelSpin = 0; this.reverse = false;
     this.y = 0; this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0;
     this.wheelRot = 0; this.wheelH = [0, 0, 0, 0]; this.impact = 0; this.onRoad = true;
     this.assist = true; this._tmp = [];
+    this.P = { ...P }; this.power = 1;
   }
+  // troca o carro: massa, potência, aderência, tração
+  setSpec(spec = {}) { this.P = { ...P, ...(spec.phys || {}) }; this.power = spec.phys?.power ?? 1; }
   place(x, z, heading) {
     this.x = x; this.z = z; this.heading = heading; this.u = this.v = this.r = 0; this.gear = 1; this.reverse = false; this.updateHeight(1);
   }
@@ -46,84 +50,85 @@ export class Vehicle {
     const W = this.world;
     const spd = Math.abs(this.u);
     // direção mais leve em alta velocidade (jogável no toque)
-    let maxSteer = P.steerMax / (1 + spd / 8.5);
+    let maxSteer = this.P.steerMax / (1 + spd / 8.5);
     // direção assistida: o volante todo virado pede só a curva que o pneu aguenta
     if (this.assist && spd > 6) {
-      const muA = W.onRoad(this.x, this.z) ? P.muRoad : P.muOff;
-      maxSteer = Math.min(maxSteer, Math.atan((P.a + P.b) * 1.0 * muA * G / (spd * spd)) + 0.035);
+      const muA = W.onRoad(this.x, this.z) ? this.P.muRoad : this.P.muOff;
+      maxSteer = Math.min(maxSteer, Math.atan((this.P.a + this.P.b) * 1.0 * muA * G / (spd * spd)) + 0.035);
     }
     let target = inp.steer * maxSteer;
     // contra-esterço assistido: só quando a traseira escapa de verdade,
     // e aponta as rodas para onde o carro está indo (nunca soma na curva)
     if (this.assist && spd > 4) {
       const sg = Math.sign(this.u) || 1;
-      const ar = Math.atan2(this.v - P.b * this.r, spd);
+      const ar = Math.atan2(this.v - this.P.b * this.r, spd);
       const k = Math.max(0, Math.min(0.85, (Math.abs(ar) - 0.1) / 0.14));
-      if (k > 0) target += (Math.atan2(this.v + P.a * this.r, spd) * sg - target) * k;
+      if (k > 0) target += (Math.atan2(this.v + this.P.a * this.r, spd) * sg - target) * k;
     }
     const rate = (Math.abs(target) < Math.abs(this.steer) ? 6 : 4.2);
     this.steer += Math.max(-rate * dt, Math.min(rate * dt, target - this.steer));
 
     this.onRoad = W.onRoad(this.x, this.z);
-    const mu = this.onRoad ? P.muRoad : P.muOff;
+    const mu = this.onRoad ? this.P.muRoad : this.P.muOff;
 
     // ---- câmbio automático ----
     let throttle = inp.throttle, brake = inp.brake;
     if (!this.reverse && brake > 0.1 && this.u < 0.6 && throttle < 0.1) { this.reverse = true; }
     if (this.reverse && throttle > 0.1 && this.u > -0.6) { this.reverse = false; }
     if (this.reverse) { const t = throttle; throttle = brake; brake = t; }
-    const ratio = this.reverse ? -P.rev : P.gears[this.gear - 1];
-    const wheelRpm = (Math.abs(this.u) / P.rw) * 60 / (2 * Math.PI);
-    let rpm = Math.max(P.idle, wheelRpm * Math.abs(ratio) * P.final);
+    const ratio = this.reverse ? -this.P.rev : this.P.gears[this.gear - 1];
+    const wheelRpm = (Math.abs(this.u) / this.P.rw) * 60 / (2 * Math.PI);
+    let rpm = Math.max(this.P.idle, wheelRpm * Math.abs(ratio) * this.P.final);
     // patinagem: em 1ª com muito acelerador o motor sobe de giro
     if (spd < 8 && throttle > 0.5 && !this.reverse) rpm = Math.max(rpm, 2400 + 3000 * throttle * (1 - spd / 8));
     this.shiftT -= dt;
     if (!this.reverse && this.shiftT <= 0) {
-      const up = 5900 - (1 - throttle) * 3000, down = 1500 + throttle * 1700;
+      const up = this.P.redline - 600 - (1 - throttle) * 3000, down = 1500 + throttle * 1700;
       if (rpm > up && this.gear < 8) { this.gear++; this.shiftT = 0.22; }
       else if (rpm < down && this.gear > 1) { this.gear--; this.shiftT = 0.22; }
     }
     if (this.reverse) this.gear = 1;
-    this.rpm += (Math.min(rpm, P.redline + 150) - this.rpm) * Math.min(1, dt * 14);
+    this.rpm += (Math.min(rpm, this.P.redline + 150) - this.rpm) * Math.min(1, dt * 14);
 
     // ---- forças ----
-    const L = P.a + P.b;
+    const L = this.P.a + this.P.b;
     // transferência de carga limitada (num rodopio a aceleração medida explode)
     const axL = Math.max(-1.3 * G, Math.min(1.0 * G, this.ax));
-    const Fz_f = Math.max(P.mass * G * 0.12, P.mass * G * P.b / L - P.mass * axL * P.h / L);
-    const Fz_r = Math.max(P.mass * G * 0.12, P.mass * G * P.a / L + P.mass * axL * P.h / L);
+    const Fz_f = Math.max(this.P.mass * G * 0.12, this.P.mass * G * this.P.b / L - this.P.mass * axL * this.P.h / L);
+    const Fz_r = Math.max(this.P.mass * G * 0.12, this.P.mass * G * this.P.a / L + this.P.mass * axL * this.P.h / L);
     let drive = 0;
-    if (this.shiftT < 0.12) drive = throttle * torque(Math.min(this.rpm, P.redline)) * ratio * P.final * P.eff / P.rw;
-    if (this.rpm >= P.redline && !this.reverse) drive *= 0.2;
+    if (this.shiftT < 0.12) drive = throttle * this.power * torque(Math.min(this.rpm, this.P.redline) * (6500 / this.P.redline)) * ratio * this.P.final * this.P.eff / this.P.rw;
+    if (this.rpm >= this.P.redline && !this.reverse) drive *= 0.2;
     if (this.reverse && this.u < -8.5) drive = 0;
     // controle de tração
     const maxRear = mu * Fz_r;
     // controle de tração: deixa sobrar aderência lateral para a curva
     if (this.assist && !inp.handbrake) {
       const lat = Math.min(0.92, this.latUseR || 0);
-      const cap = maxRear * Math.min(0.98, Math.sqrt(1 - lat * lat)) * (spd > 6 && Math.abs(this.steer) > 0.03 ? 0.8 : 1);
+      const cap = maxRear * (this.P.awd ? 1.65 : 1) * Math.min(0.98, Math.sqrt(1 - lat * lat)) * (spd > 6 && Math.abs(this.steer) > 0.03 ? 0.8 : 1);
       drive = Math.max(-cap, Math.min(cap, drive));
     }
     const sgnU = Math.sign(this.u) || 1;
-    let brakeF = brake * P.brake * (Math.abs(this.u) > 0.05 ? sgnU : 0);
-    const roll = (P.cd * Math.abs(this.u)) * this.u + Math.sign(this.u) * Math.min(1, Math.abs(this.u)) * 210 * (this.onRoad ? 1 : 2.6) + (Math.abs(this.u) < 0.4 ? this.u * 400 * (throttle < 0.05 ? 1 : 0) : 0);
-    const slope = -P.mass * G * Math.sin(this.pitch);
+    let brakeF = brake * this.P.brake * (Math.abs(this.u) > 0.05 ? sgnU : 0);
+    const roll = (this.P.cd * Math.abs(this.u)) * this.u + Math.sign(this.u) * Math.min(1, Math.abs(this.u)) * 210 * (this.onRoad ? 1 : 2.6) + (Math.abs(this.u) < 0.4 ? this.u * 400 * (throttle < 0.05 ? 1 : 0) : 0);
+    const slope = -this.P.mass * G * Math.sin(this.pitch);
 
-    let Fx_r = drive - brakeF * 0.4 - (inp.handbrake ? sgnU * 2800 * (Math.abs(this.u) > 0.3 ? 1 : 0) : 0);
-    const Fx_f = -brakeF * 0.6;
+    const fShare = this.P.awd ? 0.4 : 0;
+    let Fx_r = drive * (1 - fShare) - brakeF * 0.4 - (inp.handbrake ? sgnU * 2800 * (Math.abs(this.u) > 0.3 ? 1 : 0) : 0);
+    const Fx_f = drive * fShare - brakeF * 0.6;
 
     let Fy_f, Fy_r;
     const low = spd < 2.5;
     if (!low) {
-      const af = Math.atan2(this.v + P.a * this.r, Math.abs(this.u)) - this.steer * sgnU;
-      const ar = Math.atan2(this.v - P.b * this.r, Math.abs(this.u));
+      const af = Math.atan2(this.v + this.P.a * this.r, Math.abs(this.u)) - this.steer * sgnU;
+      const ar = Math.atan2(this.v - this.P.b * this.r, Math.abs(this.u));
       Fy_f = -tireF(af, Fz_f, mu);
       // círculo de atrito na traseira
       let muR = mu * (inp.handbrake ? 0.5 : 1);
       const used = Math.min(0.97, Math.abs(Fx_r) / (muR * Fz_r));
       const latCap = Math.sqrt(1 - used * used);
-      Fy_r = -tireF(ar * P.rearStiff, Fz_r, muR * P.rearGrip) * latCap;
-      this.latUseR = Math.abs(Fy_r) / (muR * P.rearGrip * Fz_r);
+      Fy_r = -tireF(ar * this.P.rearStiff, Fz_r, muR * this.P.rearGrip) * latCap;
+      this.latUseR = Math.abs(Fy_r) / (muR * this.P.rearGrip * Fz_r);
       if (Math.abs(Fx_r) > muR * Fz_r) Fx_r = Math.sign(Fx_r) * muR * Fz_r;
       this.slip = Math.max(Math.abs(ar) * 2.2, Math.abs(af) * 1.6, used > 0.9 && throttle > 0.6 ? 0.6 : 0, inp.handbrake && spd > 5 ? 0.8 : 0, brake > 0.9 && spd > 12 ? 0.35 : 0);
       if (Fy_f !== Fy_f) Fy_f = 0;
@@ -134,15 +139,15 @@ export class Vehicle {
     const fx = Fx_r + Fx_f * cs - Fy_f * sn - roll + slope;
     const fy = Fy_r + Fy_f * cs + Fx_f * sn;
     const prevU = this.u;
-    this.u += (fx / P.mass + this.v * this.r) * dt;
+    this.u += (fx / this.P.mass + this.v * this.r) * dt;
     if (low) {
       // modelo cinemático em baixa velocidade (estável)
       this.v *= Math.max(0, 1 - dt * 8);
       this.r = (this.u * Math.tan(this.steer)) / L;
       if (Math.abs(this.u) < 0.05 && throttle < 0.05 && brake < 0.05) this.u *= 0.9;
     } else {
-      this.v += (fy / P.mass - this.u * this.r) * dt;
-      this.r += ((P.a * (Fy_f * cs + Fx_f * sn) - P.b * Fy_r) / P.Iz) * dt;
+      this.v += (fy / this.P.mass - this.u * this.r) * dt;
+      this.r += ((this.P.a * (Fy_f * cs + Fx_f * sn) - this.P.b * Fy_r) / this.P.Iz) * dt;
       // estabilidade: só freia a guinada que passa da geometria (sobre-esterço)
       if (this.assist && !inp.handbrake) {
         // guinada que o volante pede, limitada ao que o pneu aguenta
@@ -166,7 +171,7 @@ export class Vehicle {
     const vx = sh * this.u + ch * this.v, vz = ch * this.u - sh * this.v;
     const px = this.x, pz = this.z;
     this.x += vx * dt; this.z += vz * dt;
-    this.wheelRot += (this.u / P.rw) * dt + (this.slip > 0.5 && throttle > 0.6 ? 18 * dt : 0);
+    this.wheelRot += (this.u / this.P.rw) * dt + (this.slip > 0.5 && throttle > 0.6 ? 18 * dt : 0);
     this.collide(px, pz);
   }
 
