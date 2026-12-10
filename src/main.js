@@ -29,12 +29,19 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: S.gfx !==
 renderer.setPixelRatio(quality.dpr);
 // celular em pé: o jogo gira a tela sozinho e fica deitado (o iPhone não deixa travar a orientação)
 const rotMode = () => isMobile && innerHeight > innerWidth;
-const viewSize = () => (rotMode() ? [innerHeight, innerWidth] : [innerWidth, innerHeight]);
+const viewSize = () => { const cs = getComputedStyle(document.documentElement), W = parseFloat(cs.getPropertyValue('--W')) || innerWidth, H = parseFloat(cs.getPropertyValue('--H')) || innerHeight; return rotMode() ? [H, W] : [innerWidth, innerHeight]; };
+// mede a área visível de verdade (no iPhone o innerHeight muda com as barras do Safari)
+const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;left:0;top:0;width:100vw;height:100dvh;pointer-events:none;visibility:hidden' });
+document.documentElement.appendChild(probe);
 function applyRot() {
   const de = document.documentElement;
   de.classList.toggle('rot', rotMode());
-  de.style.setProperty('--W', innerWidth + 'px'); de.style.setProperty('--H', innerHeight + 'px');
+  const r = probe.getBoundingClientRect(), W = Math.round(Math.min(r.width || innerWidth, innerWidth)), H = Math.round(Math.max(innerHeight, r.height || 0));
+  de.style.setProperty('--W', W + 'px'); de.style.setProperty('--H', H + 'px');
+  window.scrollTo(0, 0);
 }
+addEventListener('scroll', () => { if (scrollX || scrollY) window.scrollTo(0, 0); }, { passive: true });
+visualViewport?.addEventListener('resize', () => setTimeout(() => dispatchEvent(new Event('resize')), 60));
 applyRot();
 renderer.setSize(...viewSize());
 renderer.toneMapping = THREE.ACESFilmicToneMapping;

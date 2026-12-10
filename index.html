@@ -94,14 +94,41 @@
 
   <div id="touch" hidden>
     <div class="steer">
-      <div data-ctl="wheel" class="pad wheel"><span>◀</span><i class="knob"></i><span>▶</span></div>
+      <div data-ctl="wheel" class="pad wheel" aria-label="Volante"><svg class="sw-svg" viewBox="0 0 120 120" aria-hidden="true">
+        <defs>
+          <radialGradient id="rimG" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#3a3f4d"/><stop offset="1" stop-color="#0b0d12"/></radialGradient>
+          <linearGradient id="hubG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f3a"/><stop offset="1" stop-color="#111319"/></linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="url(#rimG)" stroke-width="13"/>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1.5"/>
+        <path d="M14 52 Q60 40 106 52 L106 62 Q84 64 72 74 L66 104 L54 104 L48 74 Q36 64 14 62Z" fill="url(#hubG)" stroke="rgba(255,255,255,.15)" stroke-width="1"/>
+        <circle cx="60" cy="62" r="13" fill="#15171e" stroke="rgba(255,255,255,.25)" stroke-width="1.5"/>
+        <circle cx="60" cy="62" r="5" fill="#ff2d78"/>
+        <rect x="56" y="5" width="8" height="12" rx="2" fill="#ff2d78"/>
+      </svg></div>
     </div>
     <div class="pedals">
-      <div data-ctl="hand" class="pad hand"><span>FREIO<br />DE MÃO</span></div>
-      <div data-ctl="brake" class="pad brake"><span>FREIO<br /><small>segure p/ ré</small></span></div>
-      <div data-ctl="gas" class="pad gas">ACELERAR</div>
+      <div data-ctl="hand" class="pad hand" aria-label="Freio de mão"><svg viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M14 50 L44 14" stroke="#cfd4dd" stroke-width="9" stroke-linecap="round"/>
+        <path d="M14 50 L44 14" stroke="rgba(0,0,0,.25)" stroke-width="2" stroke-linecap="round"/>
+        <rect x="36" y="6" width="16" height="13" rx="4" transform="rotate(40 44 12)" fill="#ff2d78"/>
+        <circle cx="14" cy="50" r="8" fill="#2a2e38" stroke="#cfd4dd" stroke-width="2.5"/>
+        <path d="M6 58 H34" stroke="rgba(255,255,255,.45)" stroke-width="3" stroke-linecap="round"/>
+      </svg></div>
+      <div data-ctl="brake" class="pad brake" aria-label="Freio (segure para dar ré)"><svg viewBox="0 0 70 74" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <defs><linearGradient id="pdbrake" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9edf3"/><stop offset=".45" stop-color="#9aa2af"/><stop offset="1" stop-color="#5d6472"/></linearGradient></defs>
+        <rect x="3" y="3" width="64" height="68" rx="15" fill="url(#pdbrake)" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+        <rect x="7" y="7" width="56" height="60" rx="13" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+        <rect x="13" y="13" width="45" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="13" y="22" width="45" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="13" y="31" width="45" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="13" y="40" width="45" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="13" y="49" width="45" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="13" y="58" width="45" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/>
+      </svg></div>
+      <div data-ctl="gas" class="pad gas" aria-label="Acelerar"><svg viewBox="0 0 52 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <defs><linearGradient id="pdgas" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9edf3"/><stop offset=".45" stop-color="#9aa2af"/><stop offset="1" stop-color="#5d6472"/></linearGradient></defs>
+        <rect x="3" y="3" width="46" height="114" rx="11" fill="url(#pdgas)" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+        <rect x="7" y="7" width="38" height="106" rx="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+        <rect x="9" y="21" width="33" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="9" y="30" width="33" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="9" y="39" width="33" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="9" y="48" width="33" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="9" y="57" width="33" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="9" y="66" width="33" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="9" y="75" width="33" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="9" y="84" width="33" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="9" y="93" width="33" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/><rect x="9" y="102" width="33" height="3.2" rx="1.6" fill="rgba(0,0,0,.45)"/>
+      </svg></div>
     </div>
-  </div>
+    </div>
 
   <div id="toast"></div>
   <div id="rotate">Gire o celular para jogar deitado ↻</div>

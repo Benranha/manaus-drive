@@ -184,8 +184,8 @@ html.rot .track { width: min(320px, calc(var(--H) * 0.7)); }
 
 /* ajustes de layout do menu (celular deitado) */
 .brand { white-space: nowrap; }
-.m-body section[data-panel="garage"] { max-width: min(440px, 50vw); }
-.m-body section[data-panel="drive"] { max-width: min(520px, 58vw); }
+.m-body section[data-panel="garage"] { max-width: 430px; }
+.m-body section[data-panel="drive"] { max-width: 500px; }
 #g-act:disabled { opacity: 0.55; filter: saturate(0.4); }
 @media (max-height: 430px), (orientation: portrait) and (pointer: coarse) {
   .brand { font-size: 18px !important; } .m-side { width: 196px !important; } .festival { font-size: 10px; letter-spacing: 0.14em; white-space: nowrap; }
@@ -196,3 +196,49 @@ html.rot .track { width: min(320px, calc(var(--H) * 0.7)); }
   .card { padding: 6px 10px; } .card b { font-size: 16px; } .card small { font-size: 10px; }
   .m-body section[data-panel="drive"] p { font-size: 12px; margin: 2px 0 8px; }
 }
+
+/* ---------- controles de verdade: volante e pedais ---------- */
+#touch .pad { background: transparent; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
+#touch .pad svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55)); pointer-events: none; }
+/* volante: área de toque larga, desenho redondo no centro, gira com o dedo */
+#touch .wheel { width: 250px; height: 150px; border-radius: 0; justify-content: center; }
+#touch .wheel::before { content: ''; position: absolute; left: 50%; top: 50%; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.07), rgba(10, 12, 18, 0.35) 70%); }
+#touch .wheel .sw-svg { width: 132px; height: 132px; transform: rotate(calc(var(--k, 0) * 120deg)); transition: transform 0.05s linear; }
+#touch .wheel.on .sw-svg { filter: drop-shadow(0 0 12px rgba(255, 45, 120, 0.55)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55)); }
+/* pedais metálicos: afundam e acendem quando pisados */
+#touch .pedals { grid-template-columns: 78px 66px; grid-template-rows: 62px 92px; gap: 14px 16px; align-items: end; perspective: 400px; }
+#touch .gas, #touch .brake, #touch .hand { transform-origin: 50% 100%; transition: transform 0.07s, filter 0.07s; writing-mode: horizontal-tb; }
+#touch .gas { grid-column: 2; grid-row: 1 / span 2; height: 168px; }
+#touch .brake { grid-column: 1; grid-row: 2; height: 92px; }
+#touch .hand { grid-column: 1; grid-row: 1; height: 62px; width: 62px; justify-self: center; border-radius: 50%; background: rgba(10, 12, 18, 0.4); padding: 8px; }
+#touch .gas.on, #touch .brake.on { transform: rotateX(28deg) scale(0.97); }
+#touch .gas.on svg { filter: drop-shadow(0 0 14px rgba(80, 255, 150, 0.7)); }
+#touch .brake.on svg { filter: drop-shadow(0 0 14px rgba(255, 60, 60, 0.75)); }
+#touch .hand.on { background: rgba(255, 45, 120, 0.5); transform: scale(0.92); }
+@media (max-height: 430px) {
+  #touch .wheel { width: 220px; height: 130px; } #touch .wheel .sw-svg { width: 116px; height: 116px; }
+  #touch .wheel::before { width: 124px; height: 124px; margin: -62px 0 0 -62px; }
+  #touch .pedals { grid-template-columns: 70px 58px; grid-template-rows: 54px 82px; gap: 12px 14px; }
+  #touch .gas { height: 148px; } #touch .brake { height: 82px; } #touch .hand { width: 54px; height: 54px; }
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  html.rot #touch .wheel { width: 210px; height: 124px; } html.rot #touch .wheel .sw-svg { width: 110px; height: 110px; }
+  html.rot #touch .pedals { grid-template-columns: 66px 56px; grid-template-rows: 52px 78px; }
+  html.rot #touch .gas { height: 142px; } html.rot #touch .brake { height: 78px; }
+}
+
+/* iPhone em pé: nada pode rolar (a página deslizava e cortava o lado esquerdo) */
+html, body { overscroll-behavior: none; }
+html.rot { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+html.rot body { overflow: hidden; touch-action: none; }
+/* com o jogo deitado, a barra de status fica à esquerda e a barra do home à direita */
+html.rot #menu { padding: 0 env(safe-area-inset-bottom, 0px) 0 env(safe-area-inset-top, 0px); }
+html.rot .steer { left: calc(14px + env(safe-area-inset-top, 0px)); }
+html.rot .pedals { right: calc(14px + env(safe-area-inset-bottom, 0px)); }
+html.rot #mini { left: calc(12px + env(safe-area-inset-top, 0px)); }
+html.rot #prof { left: calc(124px + env(safe-area-inset-top, 0px)); }
+html.rot #notes { left: calc(14px + env(safe-area-inset-top, 0px)); }
+html.rot #topbtns { right: calc(12px + env(safe-area-inset-bottom, 0px)); }
+html.rot #mini, html.rot #topbtns { top: 10px; } html.rot #prof { top: 12px; }
+html.rot .steer, html.rot .pedals { bottom: 14px; }
