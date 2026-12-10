@@ -242,3 +242,13 @@ html.rot #notes { left: calc(14px + env(safe-area-inset-top, 0px)); }
 html.rot #topbtns { right: calc(12px + env(safe-area-inset-bottom, 0px)); }
 html.rot #mini, html.rot #topbtns { top: 10px; } html.rot #prof { top: 12px; }
 html.rot .steer, html.rot .pedals { bottom: 14px; }
+
+/* cronômetro da corrida: faixa fina no topo, no meio, fora da frente do carro */
+#race, #zone { top: calc(6px + env(safe-area-inset-top)); padding: 4px 14px; border-radius: 0 0 14px 14px; min-width: 0;
+  display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; text-align: left; background: rgba(8, 9, 16, 0.55); }
+#r-time { grid-row: 1 / span 2; font-size: 22px; line-height: 1; }
+#r-info { font-size: 11px; white-space: nowrap; } #r-target { font-size: 10px; margin-top: 0; white-space: nowrap; }
+#arrow { right: -34px; width: 26px; height: 26px; margin-top: -13px; font-size: 20px; }
+#zone { grid-template-columns: auto; text-align: center; }
+html.rot #race, html.rot #zone { top: 6px; }
+@media (max-height: 430px) { #r-time { font-size: 19px; } }
