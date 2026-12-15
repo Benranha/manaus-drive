@@ -393,6 +393,7 @@ export async function buildWorld(scene, renderer, onProgress, quality) {
 
   // ---------------- postes de iluminação nas avenidas ----------------
   const lampColliders = [];
+  const nightFx = new THREE.Group(); let lampHeadMat = null, poolMat = null;
   {
     const poleG = new THREE.CylinderGeometry(0.07, 0.11, 8, 6); poleG.translate(0, 4, 0);
     const armG = new THREE.BoxGeometry(0.08, 0.08, 1.8); armG.translate(0, 7.9, 0.8);
@@ -423,6 +424,27 @@ export async function buildWorld(scene, renderer, onProgress, quality) {
     spots.forEach(([x, z, h], k) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), h); p.set(x, heightAt(x, z), z); lamps.setMatrixAt(k, m4.compose(p, q, one)); lampColliders.push([x, z, 0.18]); });
     lamps.castShadow = true; lamps.receiveShadow = true;
     scene.add(lamps);
+    // à noite: cabeça do poste acesa e poça de luz no chão
+    {
+      const hg = new THREE.BoxGeometry(0.3, 0.05, 0.66); hg.translate(0, 7.8, 1.6);
+      lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false, fog: true });
+      lampHeadMat.color.setScalar(2.2); lampHeadMat.color.multiply(new THREE.Color(0xffd9a0));
+      const heads = new THREE.InstancedMesh(hg, lampHeadMat, spots.length);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const cx = cv.getContext('2d'), gr = cx.createRadialGradient(64, 64, 2, 64, 64, 62);
+      gr.addColorStop(0, 'rgba(255,214,150,0.95)'); gr.addColorStop(0.35, 'rgba(255,190,110,0.42)'); gr.addColorStop(1, 'rgba(255,170,90,0)');
+      cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
+      poolMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, fog: false });
+      const pg = new THREE.PlaneGeometry(17, 17); pg.rotateX(-Math.PI / 2);
+      const pools = new THREE.InstancedMesh(pg, poolMat, spots.length);
+      pools.frustumCulled = false; heads.frustumCulled = false; pools.renderOrder = 2;
+      spots.forEach(([x, z, h], k) => {
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), h); p.set(x, heightAt(x, z), z); heads.setMatrixAt(k, m4.compose(p, q, one));
+        const px = x + Math.sin(h) * 1.6, pz = z + Math.cos(h) * 1.6;
+        pools.setMatrixAt(k, m4.compose(p.set(px, heightAt(px, pz) + 0.07, pz), new THREE.Quaternion(), one));
+      });
+      nightFx.add(heads, pools); nightFx.visible = false; scene.add(nightFx);
+    }
     for (const c of lampColliders) addTo(Math.floor(c[0] / CG), Math.floor(c[1] / CG), c);
   }
 
@@ -550,7 +572,7 @@ export async function buildWorld(scene, renderer, onProgress, quality) {
   };
 
   const addCollider = (c) => addTo(Math.floor(c[0] / CG), Math.floor(c[1] / CG), c);
-  return { updateLod: bres.updateLod, map, heightAt, isWater, query, onRoad, nearestRoad, waterMat, HALF, landmarkObjs, addCollider, edgePts };
+  return { nightFx, poolMat, wetMats: [matAsphalt, matCobble, matSidewalk], updateLod: bres.updateLod, map, heightAt, isWater, query, onRoad, nearestRoad, waterMat, HALF, landmarkObjs, addCollider, edgePts };
 }
 
 function fract(v) { return v - Math.floor(v); }

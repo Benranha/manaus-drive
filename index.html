@@ -60,6 +60,10 @@
       <section data-panel="settings">
         <h2>Ajustes</h2>
         <div class="set"><span>Direção</span><div class="seg" id="s-assist"><button data-v="1">Assistida</button><button data-v="0">Pura</button></div></div>
+        <div class="set"><span>Tração</span><div class="seg" id="s-drive"><button data-v="auto">Original</button><button data-v="rwd">Traseira</button><button data-v="awd">Integral</button><button data-v="fwd">Dianteira</button></div></div>
+        <div class="set"><span>Horário</span><div class="seg" id="s-time"><button data-v="dia">Dia</button><button data-v="tarde">Tarde</button><button data-v="noite">Noite</button><button data-v="ciclo">Ciclo</button></div></div>
+        <div class="set"><span>Clima</span><div class="seg" id="s-weather"><button data-v="limpo">Limpo</button><button data-v="nublado">Nublado</button><button data-v="chuva">Chuva</button></div></div>
+        <div class="set"><span>Tutorial</span><button id="s-tut" class="chip">Rever tutorial</button></div>
         <div class="set"><span>Trânsito</span><div class="seg" id="s-traffic"><button data-v="1">Ligado</button><button data-v="0">Desligado</button></div></div>
         <div class="set"><span>Gráficos</span><div class="seg" id="s-gfx"><button data-v="low">Leve</button><button data-v="mid">Médio</button><button data-v="high">Máximo</button></div></div>
         <div class="set"><span>Som</span><div class="seg" id="s-mute"><button data-v="0">Ligado</button><button data-v="1">Mudo</button></div></div>
@@ -71,6 +75,7 @@
   </div>
 
   <div id="hud" hidden>
+    <div id="tut" hidden><div class="tt"><small id="tut-n"></small><b id="tut-t"></b><span id="tut-d"></span><i><u id="tut-bar"></u></i></div><button id="tut-skip" type="button">Pular tutorial</button></div>
     <canvas id="mini" width="200" height="200"></canvas>
     <div id="prof"><div class="lvl"><b id="h-lvl">1</b></div><div><div class="xpb"><i id="h-xp"></i></div><div id="h-cr">0 cr</div></div></div>
     <div id="chain" class="hide"><div id="c-name">DERRAPAGEM</div><div id="c-pts">0</div><div id="c-mult">x1.0</div></div>

@@ -253,6 +253,7 @@ export function createCamaro(color = '#c4121a', stripes = true) {
 
   return {
     root, body, wheels, paint, shadow: sh,
+    setHead(on) { headM.emissiveIntensity = on ? 3.2 : 0.6; },
     setLights(brake, reverse) {
       for (const t of tails) t.material.emissiveIntensity = brake ? 3.2 : 0.6;
       rev.material.emissiveIntensity = reverse ? 2 : 0;
@@ -403,6 +404,7 @@ export function createCarFromModel(M, spec, color, accentOn = true) {
   root.traverse((o) => { if (o.isMesh && o !== sh) { o.castShadow = true; o.receiveShadow = true; } });
   return {
     root, body, wheels, paint, shadow: sh, real: true, length: L,
+    setHead(on) { M_.headlight.emissiveIntensity = on ? 3.4 : 0.55; },
     setLights(brake) { M_.tail.emissiveIntensity = brake ? 3.4 : 0.6; M_.tailhouse.emissiveIntensity = brake ? 0.8 : 0.25; },
     setColor(col, st) { paint.color.set(col); if (accentMesh && spec.accent === 'stripe') accentMesh.material = st ? stripeM : paint; },
     dispose() { root.traverse((o) => { if (o.isMesh) { o.material.dispose?.(); } }); },

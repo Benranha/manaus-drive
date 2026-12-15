@@ -13,6 +13,7 @@ export class Input {
       if (!e.repeat) {
         if (e.code === 'KeyC') this.onAction('camera');
         if (e.code === 'KeyR') this.onAction('reset');
+        if (e.code === 'KeyT') this.onAction('drive');
         if (e.code === 'KeyM') this.onAction('mute');
         if (e.code === 'Escape' || e.code === 'KeyP') this.onAction('pause');
       }

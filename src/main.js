@@ -11,6 +11,7 @@ import { Traffic } from './traffic.js';
 import { Router } from './route.js';
 import { Festival, loadSave, MEDALS, short } from './festival.js';
 import { UI, fmtT } from './ui.js';
+import { Weather, TIMES, WEATHERS } from './weather.js';
 import { Store, CATALOG, billingAvailable } from './store.js';
 import { Skids, Smoke, Post } from './fx.js';
 import './style.css';
@@ -58,7 +59,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 const FOG = new THREE.Color('#b9c8d6');
-scene.fog = new THREE.Fog(FOG, 120, isMobile ? 900 : 1300);
+const FOG_FAR = isMobile ? 900 : 1300;
+scene.fog = new THREE.Fog(FOG, 120, FOG_FAR);
 const camera = new THREE.PerspectiveCamera(62, viewSize()[0] / viewSize()[1], 0.15, 6000);
 const progress = (p) => { $('#bar').style.width = `${Math.round(p * 100)}%`; };
 
@@ -98,15 +100,22 @@ const skyP = new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}tex
   t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; // evita a emenda vertical
   t.wrapS = THREE.RepeatWrapping;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: t }, fogC: { value: FOG } },
+    uniforms: { map: { value: t }, fogC: { value: FOG }, night: { value: 0 }, over: { value: 0 }, warm: { value: 0 } },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*p; gl_Position.z = gl_Position.w*0.99999; }`,
-    fragmentShader: `uniform sampler2D map; uniform vec3 fogC; varying vec3 vDir;
+    fragmentShader: `uniform sampler2D map; uniform vec3 fogC; uniform float night; uniform float over; uniform float warm; varying vec3 vDir;
+      float h21(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){ vec3 d = normalize(vDir);
         float u = atan(d.z, -d.x) / 6.2831853 + 0.5;
         float el = asin(clamp(d.y, -1.0, 1.0));
         float v = el / 1.5707963; // a textura guarda só a metade de cima (v=1 no zênite)
         vec3 c = texture2D(map, vec2(u, clamp(v, 0.004, 0.996))).rgb;
         float h = smoothstep(0.0, 0.22, d.y);
+        c = mix(c, c * vec3(1.15, 0.78, 0.62) + vec3(0.12, 0.05, 0.0) * (1.0 - h), warm * 0.8);
+        c = mix(c, fogC * 1.08, over * 0.88);
+        vec3 nsky = mix(vec3(0.012, 0.02, 0.05), vec3(0.03, 0.05, 0.1), 1.0 - clamp(d.y, 0.0, 1.0));
+        vec2 sp = vec2(atan(d.z, d.x) * 140.0, d.y * 140.0);
+        float st = step(0.9975, h21(floor(sp))) * (0.5 + 0.5 * h21(floor(sp) + 3.0)) * smoothstep(0.08, 0.4, d.y) * (1.0 - over);
+        c = mix(c, nsky + vec3(st), night);
         c = mix(fogC, c, h);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -183,11 +192,16 @@ ui.profile(save, fest.xpFor(save.level));
 const skids = new Skids(scene), smoke = new Smoke(scene);
 const post = new Post(renderer, scene, camera);
 post.enable(S.gfx === 'high', viewSize());
+const weather = new Weather({ scene, renderer, hemi, sunLight, sky, fogColor: FOG, world, traffic, baseFar: FOG_FAR, post });
+weather.set(S.time || 'dia', S.weather || 'limpo'); weather.snap();
+veh.driveMode = S.drive || 'auto';
 const input = new Input();
 input.bindTouch($('#touch'));
 let camMode = S.cam || 0, paused = true, lodT = 0, inMenu = true, gps = null;
 const CAMS = ['Perseguição', 'Longe', 'Capô', 'Drone'];
 input.onAction = (a) => {
+  if (a === 'camera' && tut) tut.cam = true;
+  if (a === 'drive') { const o = ['auto', 'rwd', 'awd', 'fwd']; const nx = o[(o.indexOf(S.drive || 'auto') + 1) % 4]; S.drive = nx; veh.driveMode = nx; fest.persist(); markSettings(); ui.notify('TRAÇÃO', { auto: 'Original do carro', rwd: 'Traseira', awd: 'Integral', fwd: 'Dianteira' }[nx], '#2fa8ff', 2200); if (tut) tut.drv = true; return; }
   if (a === 'camera') { camMode = (camMode + 1) % CAMS.length; S.cam = camMode; fest.persist(); toast(`Câmera: ${CAMS[camMode]}`); }
   if (a === 'reset') resetCar();
   if (a === 'mute') { S.mute = !S.mute; audio.setMuted(S.mute); toast(S.mute ? 'Som desligado' : 'Som ligado'); fest.persist(); markSettings(); }
@@ -314,6 +328,9 @@ const marks = [
   seg('#s-assist', () => (S.assist ? 1 : 0), (v) => { S.assist = v === '1'; }),
   seg('#s-traffic', () => (S.traffic ? 1 : 0), (v) => { S.traffic = v === '1'; }),
   seg('#s-gfx', () => S.gfx, (v) => { S.gfx = v; toast('Gráficos aplicados ao recarregar a página', 2600); setTimeout(() => location.reload(), 900); }),
+  seg('#s-time', () => S.time || 'dia', (v) => { S.time = v; weather.set(v, null); }),
+  seg('#s-weather', () => S.weather || 'limpo', (v) => { S.weather = v; weather.set(null, v); }),
+  seg('#s-drive', () => S.drive || 'auto', (v) => { S.drive = v; veh.driveMode = v; }),
   seg('#s-mute', () => (S.mute ? 1 : 0), (v) => { S.mute = v === '1'; audio.setMuted(S.mute); }),
   seg('#s-tilt', () => (input.tilt ? 1 : 0), async (v) => { if (v === '1') { if (!(await input.enableTilt())) toast('Inclinação não disponível neste aparelho'); } else input.tilt = false; }),
 ];
@@ -336,13 +353,45 @@ function begin() {
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
   }
   setPaused(false);
-  if (!save.tutorial) {
-    save.tutorial = 1; fest.persist();
-    setTimeout(() => ui.notify('BEM-VINDO AO FESTIVAL', isMobile ? 'Arraste o volante para virar' : 'W A S D ou setas para dirigir', '#ff2d78', 4500), 600);
-    setTimeout(() => ui.notify('FEIXES DE LUZ SÃO EVENTOS', 'Rosa: corrida · azul: radar · roxo: drift', '#2fa8ff', 5000), 5200);
-    setTimeout(() => ui.notify('ENCADEIE MANOBRAS', 'Derrapagens, quase-batidas e velocidade viram créditos', '#ffc533', 5000), 10400);
-    setTimeout(() => ui.notify('PLACAS LARANJAS', 'Atropele as 30 placas bônus pela cidade', '#ff8a1f', 5000), 15600);
-  }
+  if (!save.tutorial) { save.tutorial = 1; fest.persist(); setTimeout(() => startTutorial(), 700); }
+}
+// ---------------- tutorial guiado ----------------
+const tutEl = $('#tut');
+let tut = null;
+const TUT = [
+  { t: 'Acelere', d: () => (isMobile ? 'Segure o botão verde para acelerar.' : 'Segure W ou ↑ para acelerar.'), ok: () => input.state.throttle > 0.3 && veh.kmh > 20 && !veh.reverse, need: 1.2 },
+  { t: 'Vire', d: () => (isMobile ? 'Deslize o volante para os lados em movimento.' : 'Use A / D ou ← / → para virar.'), ok: () => Math.abs(input.state.steer) > 0.3 && veh.kmh > 12, need: 1.3 },
+  { t: 'Freie', d: () => (isMobile ? 'Toque no freio até quase parar. Parado, ele engata a ré.' : 'Segure S ou ↓ para frear. Parado, engata a ré.'), ok: () => input.state.brake > 0.4 && veh.kmh < 12 && tut.maxv > 25, need: 0.2 },
+  { t: 'Derrape com o freio de mão', d: () => (isMobile ? 'Segure o botão de freio de mão em curva rápida.' : 'Em velocidade, vire e segure ESPAÇO.'), ok: () => input.state.handbrake && veh.kmh > 25, need: 0.4 },
+  { t: 'Troque a câmera', d: () => (isMobile ? 'Toque no botão de câmera.' : 'Aperte C para alternar a câmera.'), ok: () => tut.cam, need: 0 },
+  { t: 'Modo de tração', d: () => (isMobile ? 'Em Ajustes você escolhe tração traseira, integral ou dianteira.' : 'Aperte T para trocar entre traseira, integral e dianteira.'), ok: () => tut.drv, need: 0, soft: true },
+  { t: 'Feixes de luz são eventos', d: () => 'Rosa: corrida · azul: radar · roxo: drift. Siga o mapa até um deles.', ok: () => true, need: 4.5 },
+  { t: 'Pronto!', d: () => 'Em Ajustes você muda horário, clima e tração, e pode rever este tutorial.', ok: () => true, need: 4 },
+];
+function showTut() {
+  const s = TUT[tut.i];
+  $('#tut-n').textContent = `Tutorial · ${tut.i + 1}/${TUT.length}`;
+  $('#tut-t').textContent = s.t; $('#tut-d').textContent = s.d();
+  tutEl.classList.remove('done'); $('#tut-bar').style.width = '0%';
+}
+function startTutorial() {
+  tut = { i: 0, acc: 0, wait: 0, maxv: 0, cam: false, drv: false, flash: 0 };
+  tutEl.hidden = false; showTut();
+}
+function endTutorial() { tut = null; tutEl.hidden = true; }
+$('#tut-skip').onclick = endTutorial;
+$('#s-tut').onclick = () => { setPaused(false); startTutorial(); };
+function tutUpdate(dt) {
+  if (!tut || paused) return;
+  const s = TUT[tut.i];
+  tut.maxv = Math.max(tut.maxv, veh.kmh);
+  if (tut.flash > 0) { tut.flash -= dt; if (tut.flash <= 0) { tut.i++; tut.acc = 0; tut.wait = 0; if (tut.i >= TUT.length) return endTutorial(); showTut(); } return; }
+  tut.wait += dt;
+  if (s.ok()) tut.acc += dt; else if (s.need > 0 && tut.acc > 0) tut.acc = Math.max(0, tut.acc - dt * 0.5);
+  const prog = s.need > 0 ? tut.acc / s.need : tut.acc > 0 ? 1 : 0;
+  $('#tut-bar').style.width = `${Math.min(100, prog * 100)}%`;
+  // passo travado por mais de 25 s: segue em frente
+  if (prog >= 1 || (tut.wait > 25 && s.soft !== false)) { tutEl.classList.add('done'); $('#tut-bar').style.width = '100%'; tut.flash = 0.8; audio.tick?.(); }
 }
 let started = false;
 function setPaused(p) {
@@ -535,6 +584,9 @@ renderer.setAnimationLoop(() => {
     const idx = (w.front ? 0 : 2) + (w.side > 0 ? 0 : 1);
     w.pivot.position.y = w.baseY + Math.max(-0.08, Math.min(0.08, veh.wheelH[idx] - veh.y));
   }
+  tutUpdate(dt);
+  const wx = weather.update(dt, veh, camera);
+  car.setHead?.(wx.lamps);
   car.setLights(inp.brake > 0.1 && !veh.reverse || (veh.reverse && inp.throttle > 0.1 ? false : inp.brake > 0.1), veh.reverse);
 
   // marcas de pneu e fumaça nas rodas traseiras
@@ -588,6 +640,6 @@ renderer.setAnimationLoop(() => {
 });
 
 // depuração (console)
-window.__md = { tris: () => { const m = {}; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; let n = o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; n *= o.isInstancedMesh ? o.count : 1; let vis = true; o.traverseAncestors((a) => { if (!a.visible) vis = false; }); if (!vis) return; const k = (o.name || o.parent?.name || o.material?.name || o.material?.color?.getHexString?.() || '?') + (o.isInstancedMesh ? '[I' + o.count + 'x' + Math.round(n / o.count) + ']' : ''); m[k] = (m[k] || 0) + n; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 18).map(([k, v]) => k + ':' + Math.round(v / 1000) + 'k'); }, scene, veh, world, camera, renderer, traffic, fest, save, models, setCar: (id) => { save.car = id; buildPlayerCar(id); },
+window.__md = { weather, input, startTutorial, tutState: () => tut && tut.i, tris: () => { const m = {}; scene.traverse((o) => { if (!o.isMesh || !o.visible) return; let n = o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; n *= o.isInstancedMesh ? o.count : 1; let vis = true; o.traverseAncestors((a) => { if (!a.visible) vis = false; }); if (!vis) return; const k = (o.name || o.parent?.name || o.material?.name || o.material?.color?.getHexString?.() || '?') + (o.isInstancedMesh ? '[I' + o.count + 'x' + Math.round(n / o.count) + ']' : ''); m[k] = (m[k] || 0) + n; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 18).map(([k, v]) => k + ':' + Math.round(v / 1000) + 'k'); }, scene, veh, world, camera, renderer, traffic, fest, save, models, setCar: (id) => { save.car = id; buildPlayerCar(id); },
   go: (x, z, h = 0, snap = true) => { if (snap) { const r = world.nearestRoad(x, z, 6); x = r.x; z = r.z; } veh.place(x, z, h); camInit = false; }, setCam: (m) => { camMode = m; },
   look: (ox, oy, oz, tx, ty, tz) => { window.__freeCam = true; camera.position.set(veh.x + ox, veh.y + oy, veh.z + oz); camera.lookAt(veh.x + tx, veh.y + ty, veh.z + tz); camera.fov = 50; camera.updateProjectionMatrix(); } };

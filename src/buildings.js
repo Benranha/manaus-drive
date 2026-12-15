@@ -321,6 +321,8 @@ function finalize(P, aniso) {
   return { col, dep: mk(dd), texel: new THREE.Vector2(1 / w, 1 / h) };
 }
 
+export const nightUniform = { value: 0 };
+
 // material de fachada com relevo por parallax occlusion mapping
 function facadeMaterial({ col, dep, texel }, pomH, steps) {
   const m = new THREE.MeshStandardMaterial({ map: col, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
@@ -328,9 +330,11 @@ function facadeMaterial({ col, dep, texel }, pomH, steps) {
     sh.uniforms.dMap = { value: dep };
     sh.uniforms.pomH = { value: pomH };
     sh.uniforms.texel = { value: texel };
+    sh.uniforms.nightU = nightUniform;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D dMap; uniform float pomH; uniform vec2 texel;`)
+        uniform sampler2D dMap; uniform float pomH; uniform vec2 texel; uniform float nightU;
+        float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
       .replace('#include <map_fragment>', `
         vec3 pv = -vViewPosition;
         vec3 dpx = dFdx(pv), dpy = dFdy(pv);
@@ -365,6 +369,14 @@ function facadeMaterial({ col, dep, texel }, pomH, steps) {
         float wallMask = step(0.5, texelColor.a);
         diffuseColor.rgb *= texelColor.rgb * mix(1.0, dTex.b, 0.85);`)
       .replace('#include <color_fragment>', `diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, wallMask);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (nightU > 0.01) {
+          float lum = dot(texelColor.rgb, vec3(0.3, 0.6, 0.1));
+          float win = (1.0 - smoothstep(0.18, 0.5, lum));
+          vec2 cell = floor(vMapUv);
+          float lit = step(0.55, hsh(cell));
+          totalEmissiveRadiance += vec3(1.0, 0.72, 0.4) * win * lit * nightU * nightU * 1.9;
+        }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * dTex.g;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (pomFade > 0.01) {
