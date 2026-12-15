@@ -13,7 +13,7 @@ export function loadSave() {
   return {
     xp: 0, level: 1, cr: 5000, owned: ['camaro'], car: 'camaro', paint: {}, stripes: old.stripes ?? true,
     best: {}, boards: [], found: [], tutorial: 0, settings: { assist: old.assist ?? true, traffic: old.traffic ?? true, mute: false, gfx: null, cam: 0 },
-    stats: { km: 0, races: 0, drift: 0 },
+    stats: { km: 0, races: 0, drift: 0 }, granted: [], unlockedAll: false,
     ...s,
   };
 }

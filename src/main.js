@@ -11,6 +11,7 @@ import { Traffic } from './traffic.js';
 import { Router } from './route.js';
 import { Festival, loadSave, MEDALS, short } from './festival.js';
 import { UI, fmtT } from './ui.js';
+import { Store, CATALOG, billingAvailable } from './store.js';
 import { Skids, Smoke, Post } from './fx.js';
 import './style.css';
 
@@ -20,13 +21,18 @@ const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad
 const save = loadSave();
 const S = save.settings;
 S.gfx ||= isMobile ? 'mid' : 'high';
-const quality = { mobile: isMobile, maxDpr: isMobile ? 1.5 : 2, dpr: Math.min(devicePixelRatio, isMobile ? 1.25 : 1.75) };
+// celular: começa em resolução segura e sobe sozinho até 1.75x enquanto o FPS aguentar (ver adapt())
+const quality = { mobile: isMobile, maxDpr: isMobile ? 1.75 : 2, dpr: Math.min(devicePixelRatio, isMobile ? 1 : 1.75) };
 if (S.gfx === 'low') { quality.maxDpr = 1; quality.dpr = Math.min(1, devicePixelRatio); }
+if (S.gfx === 'high' && isMobile) quality.maxDpr = 2;
 document.body.classList.toggle('touch', isMobile);
 
 // ---------------- renderizador ----------------
-const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: S.gfx !== 'high' || !isMobile, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: S.gfx !== 'high' || !isMobile, powerPreference: 'high-performance', stencil: false, alpha: false });
 renderer.setPixelRatio(quality.dpr);
+// Android pode derrubar o contexto WebGL em segundo plano ou com pouca memória: recarrega em vez de ficar com tela preta
+$('#c').addEventListener('webglcontextlost', (e) => e.preventDefault());
+$('#c').addEventListener('webglcontextrestored', () => location.reload());
 // celular em pé: o jogo gira a tela sozinho e fica deitado (o iPhone não deixa travar a orientação)
 const rotMode = () => isMobile && innerHeight > innerWidth;
 const viewSize = () => { const cs = getComputedStyle(document.documentElement), W = parseFloat(cs.getPropertyValue('--W')) || innerWidth, H = parseFloat(cs.getPropertyValue('--H')) || innerHeight; return rotMode() ? [H, W] : [innerWidth, innerHeight]; };
@@ -73,7 +79,9 @@ sunLight.castShadow = true;
 const SH = S.gfx === "high" && !isMobile ? 2048 : 1024;
 sunLight.shadow.mapSize.set(SH, SH);
 const sc = sunLight.shadow.camera;
-sc.left = -55; sc.right = 55; sc.top = 55; sc.bottom = -55; sc.near = 1; sc.far = 400;
+// celular: área de sombra menor com o mesmo mapa = sombras mais nítidas em volta do carro
+const SHR = isMobile ? 42 : 55;
+sc.left = -SHR; sc.right = SHR; sc.top = SHR; sc.bottom = -SHR; sc.near = 1; sc.far = 400;
 sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.05;
 scene.add(sunLight, sunLight.target);
 
@@ -207,6 +215,7 @@ function showTab(t) {
   if (t !== 'garage' && gIdx !== CARS.findIndex((c) => c.id === save.car)) { gIdx = CARS.findIndex((c) => c.id === save.car); buildPlayerCar(save.car); }
   if (t === 'garage') renderGarage();
   if (t === 'events') renderEvents();
+  if (t === 'shop') renderShop();
   if (t === 'drive') renderDrive();
 }
 tabs.forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
@@ -272,6 +281,28 @@ function setGps(e) {
   const pts = router.path(veh.x, veh.z, e.mx, e.mz);
   gps = pts ? { e, pts, t: 0 } : null;
 }
+// loja
+const store = new Store(save, (p) => { fest.persist(); ui.profile(save, fest.xpFor(save.level)); renderDrive(); if (tab === 'shop') renderShop(); });
+store.init().then(() => { if (tab === 'shop') renderShop(); });
+function renderShop() {
+  const on = billingAvailable() && store.ready;
+  $('#shop-note').textContent = on ? 'Créditos e carros para o seu Festival. As compras são feitas pela Google Play.' : 'A loja funciona no app instalado pela Google Play.';
+  const list = $('#shop-list'); list.innerHTML = '';
+  for (const p of CATALOG) {
+    const owned = p.kind === 'unlock' && save.unlockedAll;
+    const el = document.createElement('div'); el.className = 'shop-item';
+    el.innerHTML = `${p.tag ? `<span class="tg">${p.tag}</span>` : ''}<b></b><small></small><button class="px"></button>`;
+    el.querySelector('b').textContent = p.name; el.querySelector('small').textContent = p.desc;
+    const b = el.querySelector('button'); b.textContent = owned ? 'Já é seu' : store.price(p.id); b.disabled = owned || !on;
+    b.onclick = async () => {
+      const r = await store.buy(p.id);
+      if (r.ok) { audio.fanfare(); ui.notify(p.kind === 'credits' ? `+${nf.format(p.amount)} CRÉDITOS` : 'GARAGEM COMPLETA', 'Obrigado por apoiar o jogo!', '#ffc533'); renderShop(); }
+      else toast(r.msg);
+    };
+    list.appendChild(el);
+  }
+}
+$('#shop-restore').onclick = async () => { if (!store.ready) return toast('Loja indisponível no momento'); await store.restore(); renderShop(); toast('Compras verificadas'); };
 // ajustes
 function seg(id, get, set) {
   const el = $(id);
@@ -436,14 +467,30 @@ function segInt(ax, az, bx, bz, cx, cz, dx, dz) {
 
 
 // ---------------- qualidade adaptativa ----------------
-let fpsAcc = 0, fpsN = 0, fpsT = 0;
+// 1) ajusta a resolução (dpr) entre 0.7 e o máximo do aparelho
+// 2) se mesmo na resolução mínima o FPS continua baixo, desliga sombras e depois o brilho (bloom)
+// 3) ignora os primeiros segundos (compilação de shaders) e janelas com a aba em segundo plano
+let fpsAcc = 0, fpsN = 0, fpsT = 0, warm = 4, upOk = 0, lowTier = 0;
+const dprCap = () => Math.min(devicePixelRatio, quality.maxDpr);
 function adapt(dt) {
+  if (paused) { fpsAcc = fpsN = fpsT = 0; return; }
+  if (warm > 0) { warm -= dt; return; }
   fpsAcc += dt; fpsN++; fpsT += dt;
   if (fpsT < 2) return;
   const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; fpsT = 0;
   let d = quality.dpr;
-  if (fps < 40 && d > 0.7) d = Math.max(0.7, d - 0.15);
-  else if (fps > 57 && d < Math.min(devicePixelRatio, quality.maxDpr)) d = Math.min(Math.min(devicePixelRatio, quality.maxDpr), d + 0.1);
+  if (fps < 40) {
+    upOk = 0;
+    if (d > 0.71) d = Math.max(0.7, d - (fps < 28 ? 0.25 : 0.15));
+    else if (fps < 34 && lowTier < 2) {
+      lowTier++;
+      if (lowTier === 1) sunLight.castShadow = false;
+      else if (post.enabled) post.enable(false, viewSize());
+    }
+  } else if (fps > 56 && d < dprCap() - 0.01) {
+    // só sobe depois de 2 janelas boas seguidas, para não ficar oscilando
+    if (++upOk >= 2) { d = Math.min(dprCap(), d + 0.1); upOk = 0; }
+  } else upOk = 0;
   if (d !== quality.dpr) { quality.dpr = d; renderer.setPixelRatio(d); post.setSize(viewSize()); }
   $('#fps').textContent = `${Math.round(fps)} fps`;
 }
@@ -507,7 +554,7 @@ renderer.setAnimationLoop(() => {
   // sol acompanha o carro (sombras nítidas por perto)
   sunLight.position.set(veh.x + sunDir.x * 150, veh.y + sunDir.y * 150, veh.z + sunDir.z * 150);
   sunLight.target.position.set(veh.x, veh.y, veh.z);
-  const texel = 110 / SH;
+  const texel = (SHR * 2) / SH;
   sunLight.position.x = Math.round(sunLight.position.x / texel) * texel; sunLight.position.z = Math.round(sunLight.position.z / texel) * texel;
   sunLight.target.position.x = Math.round(sunLight.target.position.x / texel) * texel; sunLight.target.position.z = Math.round(sunLight.target.position.z / texel) * texel;
 

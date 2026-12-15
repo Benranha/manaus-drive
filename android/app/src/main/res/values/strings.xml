@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Manaus Drive</string>
+    <string name="title_activity_main">Manaus Drive</string>
+    <string name="package_name">br.com.manausdrive.game</string>
+    <string name="custom_url_scheme">br.com.manausdrive.game</string>
+</resources>
