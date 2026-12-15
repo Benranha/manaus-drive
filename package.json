@@ -6,15 +6,24 @@
   "scripts": {
     "assets": "node scripts/prefetch.mjs && node scripts/build-assets.mjs",
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "android:sync": "vite build && cap sync android",
+    "android:open": "npm run android:sync && cap open android",
+    "android:aab": "npm run android:sync && cd android && ./gradlew bundleRelease",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "@capgo/native-purchases": "^9.0.1",
     "three": "0.184.0"
   },
   "devDependencies": {
-    "vite": "7.3.8",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "jpeg-js": "0.4.4",
     "pngjs": "7.0.0",
-    "jpeg-js": "0.4.4"
+    "vite": "7.3.8"
   },
   "overrides": {
     "rollup": "4.70.0",
