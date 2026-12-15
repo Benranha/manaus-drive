@@ -96,6 +96,14 @@ export function buildCarType(sp) {
     for (let k = 0; k < geo.attributes.position.count; k++) det.c.push(c.r, c.g, c.b);
   };
   addGeo(cg, '#33424f'); addGeo(cb, '#111214'); addGeo(bb, '#151618');
+  // luzes acesas (material próprio, brilha à noite): faróis, lanternas, luz de freio e setas
+  const lamp = { p: [], c: [] };
+  const lbox = (x0, y0, z0, x1, y1, z1, col) => {
+    const c = new THREE.Color(col).convertSRGBToLinear();
+    const B = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed(); B.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    lamp.p.push(...B.attributes.position.array);
+    for (let k = 0; k < B.attributes.position.count; k++) lamp.c.push(c.r, c.g, c.b);
+  };
   const W = planW(F - 0.02) - 0.02, yN = sp.nose;
   // frente: faróis, grade, para-choque
   for (const s of [1, -1]) box(s * W - (s > 0 ? 0.32 : 0), yN - 0.15, F - 0.03, s * W + (s > 0 ? 0 : 0.32), yN - 0.05, F + 0.015, '#e9eef4');
@@ -107,6 +115,25 @@ export function buildCarType(sp) {
   for (const s of [1, -1]) box(s * Wr - (s > 0 ? 0.3 : 0), yt - 0.24, Rr - 0.015, s * Wr + (s > 0 ? 0 : 0.3), yt - 0.08, Rr + 0.03, '#8c1010');
   box(-Wr - 0.01, sp.gc + 0.08, Rr - 0.035, Wr + 0.01, sp.gc + 0.24, Rr + 0.12, '#1a1b1d');
   box(-0.2, sp.gc + 0.3, Rr - 0.012, 0.2, sp.gc + 0.42, Rr + 0.01, '#e8e8e2'); // placa
+  // luzes
+  const Wl = planW(F - 0.02) - 0.02;
+  for (const s of [1, -1]) {
+    lbox(s * Wl - (s > 0 ? 0.3 : 0.02), yN - 0.135, F - 0.01, s * Wl - (s > 0 ? 0.02 : 0.3), yN - 0.07, F + 0.028, '#f4f8ff');
+    lbox(s * (Wl - 0.02) - (s > 0 ? 0.12 : 0), yN - 0.2, F - 0.01, s * (Wl - 0.02) + (s > 0 ? 0 : 0.12), yN - 0.165, F + 0.02, '#ffb347');
+    lbox(s * Wr - (s > 0 ? 0.28 : 0.02), yt - 0.225, Rr - 0.028, s * Wr - (s > 0 ? 0.02 : 0.28), yt - 0.1, Rr + 0.004, '#ff2a1c');
+  }
+  lbox(-0.28, yt - 0.2, Rr - 0.02, 0.28, yt - 0.17, Rr + 0.004, '#c81410');
+  // acabamento: frisos das portas, maçanetas, grade cromada, escapamento, antena
+  const bpz = (zw + zEnd) / 2 + 0.05;
+  for (const s of [1, -1]) {
+    const sx = (z) => planW(z) * s;
+    for (const z of [zw - 0.2, bpz, zEnd + (sp.kind === 'van' ? 0.9 : 0.12)]) if (z > Rr + 0.3 && z < F - 0.3) box(Math.min(sx(z), sx(z) + s * 0.012) - 0.006, sp.gc + 0.28, z - 0.007, Math.max(sx(z), sx(z) + s * 0.012) + 0.006, sp.belt - 0.04, z + 0.007, '#0c0d0e');
+    for (const z of [zw - 0.55, bpz - 0.55]) box(Math.min(sx(z), sx(z) + s * 0.03) - 0.005, sp.belt - 0.13, z - 0.07, Math.max(sx(z), sx(z) + s * 0.03) + 0.005, sp.belt - 0.1, z + 0.07, '#b8bcc2');
+    box(s * (planW(F - 0.5) - 0.07) - 0.02, sp.gc + 0.04, Rr + 0.05, s * (planW(F - 0.5) - 0.07) + 0.02, sp.gc + 0.1, Rr - 0.1, '#15161a');
+  }
+  box(-W + 0.4, yN - 0.15, F - 0.01, W - 0.4, yN - 0.12, F + 0.018, '#9aa0a6');
+  box(Wr - 0.38, sp.gc + 0.02, Rr - 0.09, Wr - 0.22, sp.gc + 0.1, Rr + 0.02, '#8d9298');
+  if (sp.kind !== 'pickup' && sp.kind !== 'van') box(-0.012 + 0.35, sp.roof - 0.01, zEnd + 0.25, 0.012 + 0.35, sp.roof + 0.22, zEnd + 0.262, '#101012');
   // retrovisores
   for (const s of [1, -1]) box(s * (planW(zw) - 0.02), deck(zw) + 0.1, zw - 0.2, s * (planW(zw) + 0.14), deck(zw) + 0.2, zw - 0.08, '#18191b');
   if (sp.kind === 'pickup') {
@@ -125,8 +152,11 @@ export function buildCarType(sp) {
     return g2;
   };
   const body = merge(bp, cp);
-  body.computeBoundingSphere(); dg.computeBoundingSphere();
-  return { body, detail: dg, axles: [fa, ra], track: sp.W - 0.12, R: sp.R, half: sp.L / 2, W: sp.W };
+  const lg = new THREE.BufferGeometry();
+  lg.setAttribute('position', new THREE.Float32BufferAttribute(lamp.p, 3));
+  lg.setAttribute('color', new THREE.Float32BufferAttribute(lamp.c, 3));
+  body.computeBoundingSphere(); dg.computeBoundingSphere(); lg.computeBoundingSphere();
+  return { body, detail: dg, lamps: lg, headZ: F, tailZ: Rr, headY: yN - 0.1, axles: [fa, ra], track: sp.W - 0.12, R: sp.R, half: sp.L / 2, W: sp.W };
 }
 
 // roda com pneu, aro e calota (cores por vértice), raio 1 (escalar pela instância)

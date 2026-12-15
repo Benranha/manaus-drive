@@ -260,3 +260,17 @@ html.rot #race, html.rot #zone { top: 6px; }
 .shop-item .px { margin-top: 6px; padding: 9px 12px; border-radius: 10px; border: 0; font-weight: 900; color: #fff; background: linear-gradient(90deg, var(--pk), var(--or)); }
 .shop-item .px:disabled { opacity: 0.45; }
 .shop-item .tg { position: absolute; top: 8px; right: 10px; font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 999px; background: #ffc533; color: #1b1300; }
+
+/* tutorial */
+#tut { position: absolute; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(440px, calc(100vw - 230px)); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+#tut[hidden] { display: none; }
+#tut .tt { width: 100%; background: rgba(10, 13, 20, .82); border: 1px solid rgba(255,255,255,.14); border-left: 4px solid #ffc533; border-radius: 12px; padding: 9px 13px 11px; backdrop-filter: blur(6px); display: grid; gap: 2px; animation: tutIn .35s ease; }
+#tut small { color: #ffc533; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+#tut b { font-size: 15px; }
+#tut span { font-size: 12.5px; color: #cfd6e3; line-height: 1.35; }
+#tut i { display: block; height: 3px; background: rgba(255,255,255,.12); border-radius: 3px; margin-top: 5px; overflow: hidden; }
+#tut u { display: block; height: 100%; width: 0; background: #ffc533; transition: width .15s; text-decoration: none; }
+#tut button { pointer-events: auto; background: rgba(10,13,20,.7); color: #aab3c5; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; font-size: 11px; padding: 4px 12px; }
+#tut.done .tt { border-left-color: #35d07f; }
+@keyframes tutIn { from { opacity: 0; transform: translateY(-8px); } }
+@media (max-width: 760px) { #tut { top: calc(8px + env(safe-area-inset-top)); width: min(340px, calc(100vw - 260px)); } #tut b { font-size: 13px; } #tut span { font-size: 11.5px; } }

@@ -321,6 +321,8 @@ function finalize(P, aniso) {
   return { col, dep: mk(dd), texel: new THREE.Vector2(1 / w, 1 / h) };
 }
 
+export const nightUniform = { value: 0 };
+
 // material de fachada com relevo por parallax occlusion mapping
 function facadeMaterial({ col, dep, texel }, pomH, steps) {
   const m = new THREE.MeshStandardMaterial({ map: col, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
@@ -328,9 +330,11 @@ function facadeMaterial({ col, dep, texel }, pomH, steps) {
     sh.uniforms.dMap = { value: dep };
     sh.uniforms.pomH = { value: pomH };
     sh.uniforms.texel = { value: texel };
+    sh.uniforms.nightU = nightUniform;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D dMap; uniform float pomH; uniform vec2 texel;`)
+        uniform sampler2D dMap; uniform float pomH; uniform vec2 texel; uniform float nightU;
+        float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
       .replace('#include <map_fragment>', `
         vec3 pv = -vViewPosition;
         vec3 dpx = dFdx(pv), dpy = dFdy(pv);
@@ -365,6 +369,14 @@ function facadeMaterial({ col, dep, texel }, pomH, steps) {
         float wallMask = step(0.5, texelColor.a);
         diffuseColor.rgb *= texelColor.rgb * mix(1.0, dTex.b, 0.85);`)
       .replace('#include <color_fragment>', `diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, wallMask);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (nightU > 0.01) {
+          float lum = dot(texelColor.rgb, vec3(0.3, 0.6, 0.1));
+          float win = (1.0 - smoothstep(0.18, 0.5, lum));
+          vec2 cell = floor(vMapUv);
+          float lit = step(0.55, hsh(cell));
+          totalEmissiveRadiance += vec3(1.0, 0.72, 0.4) * win * lit * nightU * nightU * 1.9;
+        }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * dTex.g;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (pomFade > 0.01) {
@@ -523,6 +535,11 @@ export function buildBuildings({ scene, map, heightAt, roadNear, tex, quality, a
     let height = b.h;
     if (b.l === 1) height = Math.max(height, 17);
     if (b.l === 2) height = Math.max(height, 15);
+    // o OSM entrega alturas "redondas" (4, 7, 10 m) para quase tudo: cada prédio ganha a sua
+    if (!b.l && height <= 14.5) {
+      if (height < 5) height = rnd() < 0.4 ? 6.5 + rnd() * 3.5 : 3.4 + rnd() * 1.7;
+      else height = Math.min(19, Math.max(6.5, height * (0.72 + rnd() * 0.95)));
+    }
     const top = hMax + height;
     const tower = height > 20;
     const big = Math.abs(area) / 2 > 3500;
@@ -550,6 +567,8 @@ export function buildBuildings({ scene, map, heightAt, roadNear, tex, quality, a
     const g1 = hMax + gH;
     const floors = single ? 0 : Math.max(1, Math.round((top - g1) / floorH));
     const fh = single ? 1 : (top - g1) / floors;
+    const accentTop = !hist && !tower && !single && rnd() < 0.32;
+    const accentCol = lin(['#c0392b', '#1f618d', '#1e8449', '#d4a017', '#7d3c98', '#d35400', '#2c3e50', '#0e8a8a'][Math.floor(rnd() * 8)]);
 
     // ruas em volta: para cada aresta, há rua na frente?
     const edges = [];
@@ -628,6 +647,7 @@ export function buildBuildings({ scene, map, heightAt, roadNear, tex, quality, a
       if (!single) {
         // andares superiores
         quad(tb.walls[style], [x1, g1, z1], [x1, top, z1], [x2, top, z2], [x2, g1, z2], [u0, 0], [u0, floors], [u1, floors], [u1, 0], col);
+        if (accentTop && len > 2.4) band(tb.trim, P1, P2, t, nn, top - 0.9, top, 0.05, accentCol);
         if (hist && street && len > 2.4) for (let f = 1; f < floors; f++) band(tb.trim, P1, P2, t, nn, g1 + f * fh - 0.06, g1 + f * fh + 0.12, 0.12, trimCol);
         // ar-condicionado de janela, como em todo prédio do Centro
         const pAC = style === 1 ? 0.1 : style === 4 ? 0.06 : style === 3 ? 0 : 0.025;
@@ -688,16 +708,22 @@ export function buildBuildings({ scene, map, heightAt, roadNear, tex, quality, a
       const A = pts[sI], B = pts[sI + 1], C = pts[(sI + 2) % 4], D = pts[(sI + 3) % 4];
       const Lh = Math.max(e0, e1) / 2, Sh = Math.min(e0, e1) / 2;
       const ux = (B[0] - A[0]) / (2 * Lh), uz = (B[1] - A[1]) / (2 * Lh);
-      const rh = Math.min(3.0, Sh * 0.55), rr = Math.max(0, Lh - Sh);
+      const gable = !hist && Lh / Sh > 1.15 && rnd() < 0.4;
+      const rh = Math.min(3.0, Sh * (gable ? 0.42 : 0.55)), rr = gable ? Lh : Math.max(0, Lh - Sh);
       const R1 = [cx - ux * rr, top + rh, cz - uz * rr], R2 = [cx + ux * rr, top + rh, cz + uz * rr];
-      const ov = hist ? 0 : 0.55, ey = top - ov * (rh / Sh);
+      const ov = hist || gable ? 0 : 0.55, ey = top - ov * (rh / Sh);
       const out = (P) => { const dx = P[0] - cx, dz = P[1] - cz, l = Math.hypot(dx, dz) || 1; return [P[0] + (dx / l) * ov * 1.41, ey, P[1] + (dz / l) * ov * 1.41]; };
       const a = out(A), bb = out(B), c = out(C), d = out(D);
       const sl = Math.hypot(Sh + ov, rh) / 2.2, L2 = (2 * Lh + 2 * ov) / 2.2, sw = (2 * Sh + 2 * ov) / 2.2;
       quad(tb.tile, a, R1, R2, bb, [0, 0], [(L2 - 2 * rr / 2.2) / 2, sl], [(L2 + 2 * rr / 2.2) / 2, sl], [L2, 0], white);
       quad(tb.tile, c, R2, R1, d, [0, 0], [(L2 - 2 * rr / 2.2) / 2, sl], [(L2 + 2 * rr / 2.2) / 2, sl], [L2, 0], white);
-      tri(tb.tile, bb, R2, c, [0, 0], [sw / 2, sl], [sw, 0], white);
-      tri(tb.tile, d, R1, a, [0, 0], [sw / 2, sl], [sw, 0], white);
+      if (gable) { // empena: parede triangular na cor da casa
+        tri(tb.trim, bb, R2, c, [0, 0], [0.5, 0.5], [1, 0], col);
+        tri(tb.trim, d, R1, a, [0, 0], [0.5, 0.5], [1, 0], col);
+      } else {
+        tri(tb.tile, bb, R2, c, [0, 0], [sw / 2, sl], [sw, 0], white);
+        tri(tb.tile, d, R1, a, [0, 0], [sw / 2, sl], [sw, 0], white);
+      }
       if (!hist) { // testeira (forro do beiral)
         const soff = lin('#e8e2d6');
         const P = [a, bb, c, d], Q = [A, B, C, D];
@@ -714,8 +740,26 @@ export function buildBuildings({ scene, map, heightAt, roadNear, tex, quality, a
         const v = [ring[tt[0]], ring[tt[2]], ring[tt[1]]];
         tri(tb.roof, [v[0].x, top, v[0].y], [v[1].x, top, v[1].y], [v[2].x, top, v[2].y], [v[0].x / 6, v[0].y / 6], [v[1].x / 6, v[1].y / 6], [v[2].x / 6, v[2].y / 6], rc);
       }
+      // andar recuado no topo (cobertura), em parte dos prédios altos
+      let tiered = false;
+      if (n === 4 && !b.l && !single && (tower || floors >= 4) && Math.abs(area) / 2 > 120 && rnd() < (tower ? 0.75 : 0.5)) {
+        tiered = true;
+        const k = 0.55 + rnd() * 0.25, fl2 = 1 + Math.floor(rnd() * 3), topT = top + fl2 * floorH;
+        const q = pts.map(([x, z]) => [cx + (x - cx) * k, cz + (z - cz) * k]);
+        let pp = 0;
+        for (let m = 0; m < 4; m++) {
+          const [x1, z1] = q[m], [x2, z2] = q[(m + 1) % 4], len2 = Math.hypot(x2 - x1, z2 - z1), nb2 = Math.max(1, Math.round(len2 / bayW)), u0t = Math.round(pp / bayW);
+          pp += len2;
+          quad(tb.walls[style], [x1, top, z1], [x1, topT, z1], [x2, topT, z2], [x2, top, z2], [u0t, 0], [u0t, fl2], [u0t + nb2, fl2], [u0t + nb2, 0], col);
+        }
+        const rc2 = new THREE.Color().setHSL(0, 0, 0.5).convertSRGBToLinear();
+        for (const tt of THREE.ShapeUtils.triangulateShape(q.map(([x, z]) => new THREE.Vector2(x, z)), [])) {
+          const v = [q[tt[0]], q[tt[2]], q[tt[1]]];
+          tri(tb.roof, [v[0][0], topT, v[0][1]], [v[1][0], topT, v[1][1]], [v[2][0], topT, v[2][1]], [0, 0], [0, 0], [0, 0], rc2);
+        }
+      }
       // caixa d'água e casa de máquinas nas lajes
-      if (!b.l && Math.abs(area) / 2 > 60 && rnd() < 0.55) {
+      if (!tiered && !b.l && Math.abs(area) / 2 > 60 && rnd() < 0.55) {
         const w = 1.6 + rnd() * 1.2, hh = 1.4 + (tower ? 1.4 : 0);
         const ox = cx + (rnd() - 0.5) * 2, oz = cz + (rnd() - 0.5) * 2;
         const C4 = [[ox - w, oz - w], [ox + w, oz - w], [ox + w, oz + w], [ox - w, oz + w]];

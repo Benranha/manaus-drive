@@ -69,6 +69,14 @@ export function trafficTypeFromModel(m, opt = {}) {
   const wheel = mergeColored(wl);
   const R = W.LF.R;
   wheel.scale(1 / R, 1 / R, 1 / R); // roda com raio 1, a instância escala
-  return { body: mergeColored(bodyParts), detail: mergeColored(det), wheel, axles: [W.LF.z, (W.LB || W.RB).z], track: Math.abs(W.LF.x), R, Rr: (W.LB || W.RB).R,
+  // luzes acesas aproximadas pelas medidas do modelo
+  const hw = m.size[0] / 2 - 0.3, hz = m.size[2] / 2, hy = m.size[1] * 0.4;
+  const lp = [];
+  for (const sx of [1, -1]) {
+    lp.push([new THREE.BoxGeometry(0.28, 0.08, 0.05).toNonIndexed().translate(sx * hw * 0.8, hy, hz - 0.02), '#f4f8ff']);
+    lp.push([new THREE.BoxGeometry(0.28, 0.08, 0.05).toNonIndexed().translate(sx * hw * 0.8, hy + 0.1, -hz + 0.02), '#ff2a1c']);
+  }
+  const lamps = mergeColored(lp);
+  return { body: mergeColored(bodyParts), detail: mergeColored(det), lamps, wheel, axles: [W.LF.z, (W.LB || W.RB).z], track: Math.abs(W.LF.x), R, Rr: (W.LB || W.RB).R,
     half: m.size[2] / 2, W: m.size[0] / 2 - 0.05, real: true };
 }

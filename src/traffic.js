@@ -32,8 +32,10 @@ export class Traffic {
     for (const x of extra) { this.types.push(x.type); this.weights.push(x.w); }
     const pickT = (r) => { let tot = 0; for (const w of this.weights) tot += w; let v = r * tot; for (let i = 0; i < this.weights.length; i++) { v -= this.weights[i]; if (v <= 0) return i; } return 0; };
     this.pickT = pickT;
-    this.paintM = new THREE.MeshPhysicalMaterial({ roughness: 0.32, metalness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.12 });
-    this.detailM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.2 });
+    this.paintM = new THREE.MeshPhysicalMaterial({ roughness: 0.26, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.15 });
+    this.lampM = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: true });
+    this.lampM.color.setScalar(0.7); this.wet = 0;
+    this.detailM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.25 });
     this.wheelG = wheelGeometry();
     this.wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 });
     const per = this.types.map(() => 0);
@@ -45,6 +47,7 @@ export class Traffic {
     const c = new THREE.Color();
     this.bodyMs = this.types.map((tp, t) => this.mkInst(tp.body, this.paintM, Math.max(1, per[t]), scene));
     this.detMs = this.types.map((tp, t) => this.mkInst(tp.detail, this.detailM, Math.max(1, per[t]), scene));
+    this.lampMs = this.types.map((tp, t) => { const m = this.mkInst(tp.lamps, this.lampM, Math.max(1, per[t]), scene); m.castShadow = false; m.receiveShadow = false; return m; });
     this.wheelMs = this.types.map((tp, t) => this.mkInst(tp.wheel || this.wheelG, this.wheelMat, Math.max(1, per[t] * 4), scene));
     for (const car of this.cars) this.bodyMs[car.t].setColorAt(car.ti, c.set(pickWeighted(CAR_COLORS, rr())[0]));
     for (const m of this.bodyMs) if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -156,7 +159,7 @@ export class Traffic {
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), car.h);
       p.set(car.x, car.y, car.z); sc.set(1, 1, 1);
       m4.compose(p, q, sc);
-      this.bodyMs[car.t].setMatrixAt(car.ti, m4); this.detMs[car.t].setMatrixAt(car.ti, m4);
+      this.bodyMs[car.t].setMatrixAt(car.ti, m4); this.detMs[car.t].setMatrixAt(car.ti, m4); this.lampMs[car.t].setMatrixAt(car.ti, m4);
       const s = Math.sin(car.h), c = Math.cos(car.h);
       let wi = car.ti * 4;
       tp.axles.forEach((lz, ai) => {
@@ -177,6 +180,7 @@ export class Traffic {
     });
     for (const m of this.bodyMs) m.instanceMatrix.needsUpdate = true;
     for (const m of this.detMs) m.instanceMatrix.needsUpdate = true;
+    for (const m of this.lampMs) m.instanceMatrix.needsUpdate = true;
     for (const m of this.wheelMs) m.instanceMatrix.needsUpdate = true;
   }
   // carros estacionados junto ao meio-fio (instanciados, com colisão)
@@ -243,11 +247,12 @@ export class Traffic {
       const body = new THREE.InstancedMesh(tp.body, this.paintM, list.length);
       const det = new THREE.InstancedMesh(tp.detail, this.detailM, list.length);
       const wheels = new THREE.InstancedMesh(tp.wheel || this.wheelG, this.wheelMat, list.length * 4);
+      const lamps = new THREE.InstancedMesh(tp.lamps, this.lampM, list.length);
       let w = 0;
       list.forEach(([x, z, h], k) => {
         const y = world.heightAt(x, z) + 0.1;
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), h); p.set(x, y, z); m4.compose(p, q, one);
-        body.setMatrixAt(k, m4); det.setMatrixAt(k, m4);
+        body.setMatrixAt(k, m4); det.setMatrixAt(k, m4); lamps.setMatrixAt(k, m4);
         body.setColorAt(k, c.set(pickWeighted(CAR_COLORS, r())[0]));
         const sn = Math.sin(h), cs = Math.cos(h);
         tp.axles.forEach((lz, ai) => {
@@ -259,6 +264,7 @@ export class Traffic {
         });
         for (const lz of [tp.half - 1.0, -(tp.half - 1.0)]) world.addCollider([x + sn * lz, z + cs * lz, tp.W + 0.1]);
       });
+      lamps.frustumCulled = false; lamps.computeBoundingSphere(); scene.add(lamps);
       for (const m of [body, det, wheels]) { m.castShadow = m !== wheels; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
     });
   }

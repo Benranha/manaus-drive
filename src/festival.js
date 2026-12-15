@@ -83,13 +83,13 @@ export class Festival {
     race('tour', 'Tour do Centro', 'Circuito pelos marcos históricos', L('Teatro Amazonas', 'Palácio da Justiça', 'Praça Cinco de Setembro (Praça da Saudade)', 'Praça do Congresso',
       'Paço da Liberdade', 'Catedral Metropolitana de Manaus - Nossa Senhora da Conceição', 'Praça Tenreiro Aranha', 'Praça Heliodoro Balbi', 'Teatro Amazonas'), true);
     race('porto', 'Descida ao Porto', 'Do Teatro Amazonas ao Mirante, na beira do Rio Negro', L('Teatro Amazonas', [-292, -796], 'Paço da Liberdade', 'Mirante Lúcia Almeida'));
-    race('getulio', 'Sprint Getúlio Vargas', 'A avenida inteira, de ponta a ponta', L([336, -1250], [305, -700], [311, -91], 'Praça Heliodoro Balbi'));
+    race('getulio', 'Sprint Getúlio Vargas', 'A avenida inteira, de ponta a ponta', L([312, -952], [305, -700], [311, -91], 'Praça Heliodoro Balbi'));
     race('aparecida', 'Circuito da Aparecida', 'Ruas estreitas do bairro vizinho', L('Igreja de Nossa Senhora de Aparecida;Igreja da Aparecida', 'Praça Bandeira Branca', 'Colégio Militar de Manaus',
       'Praça Cinco de Setembro (Praça da Saudade)', 'Igreja de Nossa Senhora de Aparecida;Igreja da Aparecida'), true);
     race('sete', 'Sprint Sete de Setembro', 'Atravessando o Centro até a Usina Chaminé', L('Praça Dom Pedro II', 'Praça Osvaldo Cruz', 'Praça Gonçalves Dias', 'Centro Cultural Usina Chaminé'));
     // radares de velocidade nas retas mais longas
     const radar = (id, name, x, z) => { const [sx, sz] = this.snap(x, z); ev.push({ id, type: 'radar', name, x: sx, z: sz, targets: [90, 125, 160] }); };
-    radar('r-getulio', 'Radar · Av. Getúlio Vargas', 305, -1030);
+    radar('r-getulio', 'Radar · Av. Getúlio Vargas', 308, -900);
     radar('r-sete', 'Radar · Av. Sete de Setembro', 400, 8);
     radar('r-ramos', 'Radar · Rua Ramos Ferreira', 393, -710);
     radar('r-malcher', 'Radar · Av. Leonardo Malcher', -113, -965);

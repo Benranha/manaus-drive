@@ -19,6 +19,7 @@ const torque = (rpm) => {
 };
 const tireF = (alpha, Fz, mu) => mu * Fz * Math.sin(1.55 * Math.atan(9.5 * alpha - 0.9 * (9.5 * alpha - Math.atan(9.5 * alpha))));
 
+const SLOPE_MAX = 0.65; // ~33 graus
 export class Vehicle {
   constructor(world) {
     this.world = world;
@@ -29,7 +30,7 @@ export class Vehicle {
     this.ax = 0; this.ay = 0; this.slip = 0; this.wheelSpin = 0; this.reverse = false;
     this.y = 0; this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0;
     this.wheelRot = 0; this.wheelH = [0, 0, 0, 0]; this.impact = 0; this.onRoad = true;
-    this.assist = true; this._tmp = [];
+    this.assist = true; this.driveMode = 'auto'; this._tmp = [];
     this.P = { ...P }; this.power = 1;
   }
   // troca o carro: massa, potência, aderência, tração
@@ -101,11 +102,15 @@ export class Vehicle {
     if (this.rpm >= this.P.redline && !this.reverse) drive *= 0.2;
     if (this.reverse && this.u < -8.5) drive = 0;
     // controle de tração
-    const maxRear = mu * Fz_r;
+    // modo de tração: 'auto' usa a do carro; traseira, integral ou dianteira mudam o reparte do torque
+    const dm = this.driveMode === 'auto' || !this.driveMode ? (this.P.awd ? 'awd' : 'rwd') : this.driveMode;
+    const fShare = dm === 'fwd' ? 1 : dm === 'awd' ? 0.42 : 0;
+    const maxRear = fShare >= 1 ? mu * Fz_f : fShare > 0 ? Math.min(mu * Fz_r / (1 - fShare), mu * Fz_f / fShare) * 0.97 : mu * Fz_r;
+    this.dm = dm;
     // controle de tração: deixa sobrar aderência lateral para a curva
     if (this.assist && !inp.handbrake) {
       const lat = Math.min(0.92, this.latUseR || 0);
-      const cap = maxRear * (this.P.awd ? 1.65 : 1) * Math.min(0.98, Math.sqrt(1 - lat * lat)) * (spd > 6 && Math.abs(this.steer) > 0.03 ? 0.8 : 1);
+      const cap = maxRear * Math.min(0.98, Math.sqrt(1 - lat * lat)) * (spd > 6 && Math.abs(this.steer) > 0.03 ? 0.8 : 1);
       drive = Math.max(-cap, Math.min(cap, drive));
     }
     const sgnU = Math.sign(this.u) || 1;
@@ -113,7 +118,6 @@ export class Vehicle {
     const roll = (this.P.cd * Math.abs(this.u)) * this.u + Math.sign(this.u) * Math.min(1, Math.abs(this.u)) * 210 * (this.onRoad ? 1 : 2.6) + (Math.abs(this.u) < 0.4 ? this.u * 400 * (throttle < 0.05 ? 1 : 0) : 0);
     const slope = -this.P.mass * G * Math.sin(this.pitch);
 
-    const fShare = this.P.awd ? 0.4 : 0;
     let Fx_r = drive * (1 - fShare) - brakeF * 0.4 - (inp.handbrake ? sgnU * 2800 * (Math.abs(this.u) > 0.3 ? 1 : 0) : 0);
     const Fx_f = drive * fShare - brakeF * 0.6;
 
@@ -122,7 +126,8 @@ export class Vehicle {
     if (!low) {
       const af = Math.atan2(this.v + this.P.a * this.r, Math.abs(this.u)) - this.steer * sgnU;
       const ar = Math.atan2(this.v - this.P.b * this.r, Math.abs(this.u));
-      Fy_f = -tireF(af, Fz_f, mu);
+      const usedF = Math.min(0.97, Math.abs(drive * fShare) / (mu * Fz_f));
+      Fy_f = -tireF(af, Fz_f, mu) * Math.sqrt(1 - usedF * usedF);
       // círculo de atrito na traseira
       let muR = mu * (inp.handbrake ? 0.5 : 1);
       const used = Math.min(0.97, Math.abs(Fx_r) / (muR * Fz_r));
@@ -130,7 +135,7 @@ export class Vehicle {
       Fy_r = -tireF(ar * this.P.rearStiff, Fz_r, muR * this.P.rearGrip) * latCap;
       this.latUseR = Math.abs(Fy_r) / (muR * this.P.rearGrip * Fz_r);
       if (Math.abs(Fx_r) > muR * Fz_r) Fx_r = Math.sign(Fx_r) * muR * Fz_r;
-      this.slip = Math.max(Math.abs(ar) * 2.2, Math.abs(af) * 1.6, used > 0.9 && throttle > 0.6 ? 0.6 : 0, inp.handbrake && spd > 5 ? 0.8 : 0, brake > 0.9 && spd > 12 ? 0.35 : 0);
+      this.slip = Math.max(Math.abs(ar) * 2.2, Math.abs(af) * 1.6, (used > 0.9 || usedF > 0.9) && throttle > 0.6 ? 0.6 : 0, inp.handbrake && spd > 5 ? 0.8 : 0, brake > 0.9 && spd > 12 ? 0.35 : 0);
       if (Fy_f !== Fy_f) Fy_f = 0;
     } else {
       Fy_f = 0; Fy_r = 0; this.latUseR = 0; this.slip = throttle > 0.8 && !this.reverse ? 0.4 : 0;
@@ -184,6 +189,15 @@ export class Vehicle {
     if (!blocked) for (const [lx, lz] of probe) {
       const wx = this.x + ch * lx + sh * lz, wz = this.z - sh * lx + ch * lz;
       if (W.isWater(wx, wz)) { blocked = true; break; }
+    }
+    // morro íngreme fora da rua é parede: não dá para subir por dentro dele (descer, ré e qualquer rua continuam livres)
+    if (!blocked) {
+      const vx0 = sh * this.u + ch * this.v, vz0 = ch * this.u - sh * this.v;
+      if (Math.hypot(vx0, vz0) > 0.5) for (const [lx, lz] of probe) {
+        const wx = this.x + ch * lx + sh * lz, wz = this.z - sh * lx + ch * lz;
+        const gx = (W.heightAt(wx + 1.5, wz) - W.heightAt(wx - 1.5, wz)) / 3, gz = (W.heightAt(wx, wz + 1.5) - W.heightAt(wx, wz - 1.5)) / 3;
+        if (Math.hypot(gx, gz) > SLOPE_MAX && gx * vx0 + gz * vz0 > 0 && !W.onRoad(wx, wz)) { blocked = true; break; }
+      }
     }
     if (blocked) {
       this.x = px; this.z = pz;
@@ -243,8 +257,15 @@ export class Vehicle {
     const front = (this.wheelH[0] + this.wheelH[1]) / 2, rear = (this.wheelH[2] + this.wheelH[3]) / 2;
     const left = (this.wheelH[1] + this.wheelH[3]) / 2, right = (this.wheelH[0] + this.wheelH[2]) / 2;
     const k = Math.min(1, dt * 12);
-    this.y += ((front + rear) / 2 - this.y) * (dt >= 1 ? 1 : k);
-    this.pitch = Math.atan2(front - rear, CAR_DIM.wheelbase);
+    let yT = (front + rear) / 2;
+    const pit = Math.atan2(front - rear, CAR_DIM.wheelbase);
+    // para-choques e cantos não podem ficar dentro do morro: sobe o carro o que for preciso
+    for (const [lx, lz] of [[0.85, 2.35], [-0.85, 2.35], [0.85, -2.35], [-0.85, -2.35]]) {
+      const hp = W.heightAt(this.x + ch * lx + sh * lz, this.z - sh * lx + ch * lz) + 0.1;
+      yT = Math.max(yT, hp - lz * Math.tan(pit));
+    }
+    this.y += (yT - this.y) * (dt >= 1 ? 1 : k);
+    this.pitch = pit;
     this.roll = Math.atan2(right - left, CAR_DIM.track * 2);
     // inclinação da carroceria pela aceleração (suspensão)
     const tp = Math.max(-0.05, Math.min(0.05, -this.ax * 0.0042)), tr = Math.max(-0.06, Math.min(0.06, this.ay * 0.0048));
