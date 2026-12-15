@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildBuildings } from './buildings.js';
+import { makeRoadClearance, clearFootprint } from './clearance.js';
 
 // Constrói o Centro de Manaus a partir de public/map (OSM + SRTM).
 export async function buildWorld(scene, renderer, onProgress, quality) {
@@ -9,6 +10,18 @@ export async function buildWorld(scene, renderer, onProgress, quality) {
     fetch('map/height.bin').then((r) => r.arrayBuffer()),
   ]);
   onProgress(0.3);
+  // tira prédios de cima das ruas (contornos do OSM que invadem a pista); pontos de referência (b.l) só podem ser movidos
+  {
+    const roadAt = makeRoadClearance(map, 0.3), kept = [];
+    for (const b of map.buildings) {
+      const pts = []; for (let k = 0; k < b.p.length; k += 2) pts.push([b.p[k], b.p[k + 1]]);
+      const r = clearFootprint(pts, roadAt);
+      if (r.status === 'removed') { if (b.l) kept.push(b); continue; }
+      if (r.status === 'moved') b.p = r.pts.flat();
+      kept.push(b);
+    }
+    map.buildings = kept;
+  }
   const { half: HALF, grid: G } = map.meta;
   const H = new Float32Array(hbuf);
   const CELL = (2 * HALF) / (G - 1);
