@@ -19,6 +19,7 @@ const torque = (rpm) => {
 };
 const tireF = (alpha, Fz, mu) => mu * Fz * Math.sin(1.55 * Math.atan(9.5 * alpha - 0.9 * (9.5 * alpha - Math.atan(9.5 * alpha))));
 
+const SLOPE_MAX = 0.65; // ~33 graus
 export class Vehicle {
   constructor(world) {
     this.world = world;
@@ -185,6 +186,15 @@ export class Vehicle {
       const wx = this.x + ch * lx + sh * lz, wz = this.z - sh * lx + ch * lz;
       if (W.isWater(wx, wz)) { blocked = true; break; }
     }
+    // morro íngreme fora da rua é parede: não dá para subir por dentro dele (descer, ré e qualquer rua continuam livres)
+    if (!blocked) {
+      const vx0 = sh * this.u + ch * this.v, vz0 = ch * this.u - sh * this.v;
+      if (Math.hypot(vx0, vz0) > 0.5) for (const [lx, lz] of probe) {
+        const wx = this.x + ch * lx + sh * lz, wz = this.z - sh * lx + ch * lz;
+        const gx = (W.heightAt(wx + 1.5, wz) - W.heightAt(wx - 1.5, wz)) / 3, gz = (W.heightAt(wx, wz + 1.5) - W.heightAt(wx, wz - 1.5)) / 3;
+        if (Math.hypot(gx, gz) > SLOPE_MAX && gx * vx0 + gz * vz0 > 0 && !W.onRoad(wx, wz)) { blocked = true; break; }
+      }
+    }
     if (blocked) {
       this.x = px; this.z = pz;
       this.hit(Math.abs(this.u));
@@ -243,8 +253,15 @@ export class Vehicle {
     const front = (this.wheelH[0] + this.wheelH[1]) / 2, rear = (this.wheelH[2] + this.wheelH[3]) / 2;
     const left = (this.wheelH[1] + this.wheelH[3]) / 2, right = (this.wheelH[0] + this.wheelH[2]) / 2;
     const k = Math.min(1, dt * 12);
-    this.y += ((front + rear) / 2 - this.y) * (dt >= 1 ? 1 : k);
-    this.pitch = Math.atan2(front - rear, CAR_DIM.wheelbase);
+    let yT = (front + rear) / 2;
+    const pit = Math.atan2(front - rear, CAR_DIM.wheelbase);
+    // para-choques e cantos não podem ficar dentro do morro: sobe o carro o que for preciso
+    for (const [lx, lz] of [[0.85, 2.35], [-0.85, 2.35], [0.85, -2.35], [-0.85, -2.35]]) {
+      const hp = W.heightAt(this.x + ch * lx + sh * lz, this.z - sh * lx + ch * lz) + 0.1;
+      yT = Math.max(yT, hp - lz * Math.tan(pit));
+    }
+    this.y += (yT - this.y) * (dt >= 1 ? 1 : k);
+    this.pitch = pit;
     this.roll = Math.atan2(right - left, CAR_DIM.track * 2);
     // inclinação da carroceria pela aceleração (suspensão)
     const tp = Math.max(-0.05, Math.min(0.05, -this.ax * 0.0042)), tr = Math.max(-0.06, Math.min(0.06, this.ay * 0.0048));
